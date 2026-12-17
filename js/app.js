@@ -497,10 +497,10 @@
       ${showRef ? `<tr class="dimsref"><td colspan="4"><strong>References:</strong> ${esc(l.refText || '')}</td><td colspan="4"><strong>Goods:</strong> ${esc(l.goods || '')}</td></tr>` : ''}`; }).join('');
     const slac = m.lines.reduce((a, l) => a + (+(l.slac != null ? l.slac : l.pcs) || 0), 0);
     const line = (label, w = 1) => `<div class="sl" style="flex:${w}"><span>${label}</span><i></i></div>`;
-    return `<div class="page-a4 print-manifest">
+    return `<div class="print-bar no-print"><span>Manifest A4</span><button class="btn primary big-print" onclick="window.print()">🖨 Print Manifest</button><button class="btn big-print ghost" onclick="window.print()" title="In the print dialog choose Save as PDF">⬇ Save as PDF</button><a class="btn big-print ghost" href="#/manifest/${m.id}/cmr">🖨 Print CMR</a></div><div class="page-a4 print-manifest">
       <table class="ph-head"><tr><td style="width:62%"><img src="assets/logo.webp" alt="" style="height:58px"></td>
         <td class="c"><h3>${esc(m.manifestType || '')}</h3><h4>${m.id}</h4><div class="muted">Page 1</div>
-          <a class="no-print print-ico" onclick="window.print()" title="Print">🖨</a><div>${barcode39('NL' + m.id)}</div></td></tr></table>
+          <a class="no-print print-ico" onclick="window.print()" title="Print">🖨 Print</a><div>${barcode39('NL' + m.id)}</div></td></tr></table>
       <table class="ph-addr"><tr><td style="width:33%"><b>Collect From</b><br>${addrLines(pickup)}</td><td><b>Deliver To</b><br>${addrLines(deliver)}</td>
         <td style="width:30%"><b>Pickup on:</b> ${fmtDate(m.pickupTime)}<br><br><b>Deliver on:</b> ${fmtDate(m.deliveryTime)}<br><br><b>Acc Ref:</b> ${esc((m.refs || {}).acc || '')}<br><b>Ops Ref:</b> ${esc((m.refs || {}).ops || '')}</td></tr></table>
       <p><b>Trucking:</b> ${esc(m.haulier)}</p><p><b>Notes:</b><br>${esc(m.notes || '')}</p>
@@ -521,8 +521,8 @@
     const pos = (l, tp, w, extra = '') => `style="left:${(l / 794 * 100).toFixed(2)}%;top:${(tp / 1123 * 100).toFixed(2)}%;width:${(w / 794 * 100).toFixed(2)}%;${extra}"`;
     const one = (a) => a ? `${esc(a.address)} ${esc(a.post)} ${esc(a.city)}` : '';
     const loose = Math.max(0, m.lines.length - t.pallets);
-    return `<div class="page-a4 print-cmr"><img src="assets/cmr-blank.jpg" alt="" class="cmr-bg">
-      <a class="no-print print-ico" style="position:absolute;right:1%;top:0.5%" onclick="window.print()" title="Print">🖨</a>
+    return `<div class="print-bar no-print"><span>CMR A4</span><button class="btn primary big-print" onclick="window.print()">🖨 Print CMR</button><button class="btn big-print ghost" onclick="window.print()" title="In the print dialog choose Save as PDF">⬇ Save as PDF</button><a class="btn big-print ghost" href="#/manifest/${m.id}/print">🖨 Print Manifest</a></div><div class="page-a4 print-cmr"><img src="assets/cmr-blank.jpg" alt="" class="cmr-bg">
+      <a class="no-print print-ico" style="position:absolute;right:1%;top:0.5%" onclick="window.print()" title="Print">🖨 Print</a>
       <div class="f big" ${pos(560, 8, 60)}>XXXX</div>
       <div class="f" ${pos(90, 58, 330)}><b>${esc(pickup.name)}</b><br>${esc(pickup.address)}<br>${esc(pickup.city)}<br>${esc(pickup.post)}</div>
       <div class="f" ${pos(90, 152, 330)}><b>${esc(deliver.name)}</b><br>${one(deliver)}</div>
