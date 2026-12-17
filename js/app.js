@@ -243,6 +243,24 @@
   const addrOf = (pid, aid) => { const p = party(pid); return p ? (p.addresses.find((a) => a.id === aid) || null) : null; };
   const vtype = (id) => S.vehicleTypes.find((v) => v.id === id) || { name: '', cost: 0 };
 
+  function openTruckTypes() {
+    const rows = S.vehicleTypes.map((v, i) => ui.ttEdit === i
+      ? `<tr><td><input class="input" id="ttName" value="${esc(v.name)}" style="width:100%"></td><td class="num"><input class="input" id="ttCost" type="number" value="${v.cost}" style="width:90px"></td><td><button class="btn sm" data-ttsave="${i}">Save</button> <button class="btn sm light" data-ttcancel>Cancel</button></td></tr>`
+      : `<tr><td>${esc(v.name)}</td><td class="num">${eur(v.cost)}</td><td><button class="btn sm" title="Edit" data-ttedit="${i}">✎</button> <button class="btn sm primary" title="Delete" data-ttdel="${i}">🗑</button></td></tr>`).join('');
+    modal(`<h3 style="color:var(--red);font-weight:500">Truck Types</h3>
+      <div style="display:flex;gap:8px;margin-bottom:10px"><input class="input" id="ttNew" placeholder="Enter truck type"><input class="input" id="ttNewCost" type="number" placeholder="Cost € per run" style="width:140px"><button class="btn" id="ttAdd">Save</button></div>
+      <div class="card table-card"><table><thead><tr><th>Truck Type</th><th class="num">Cost per run</th><th style="width:110px"></th></tr></thead><tbody>${rows}</tbody></table>
+      <div class="pager"><span>Showing 1 to ${S.vehicleTypes.length} of ${S.vehicleTypes.length} entries</span></div></div>
+      <div class="foot"><button class="btn light" data-close>Close</button></div>`, (mo) => {
+      $('#ttAdd', mo).onclick = () => { const n = $('#ttNew', mo).value.trim(); if (!n) return; S.vehicleTypes.push({ id: 'VT' + Date.now(), name: n, maxKg: 0, cost: +$('#ttNewCost', mo).value || 0 }); save(); openTruckTypes(); toast('Truck type added'); };
+      $$('[data-ttedit]', mo).forEach((b) => b.onclick = () => { ui.ttEdit = +b.dataset.ttedit; openTruckTypes(); });
+      $$('[data-ttcancel]', mo).forEach((b) => b.onclick = () => { ui.ttEdit = null; openTruckTypes(); });
+      $$('[data-ttsave]', mo).forEach((b) => b.onclick = () => { const v = S.vehicleTypes[+b.dataset.ttsave]; v.name = $('#ttName', mo).value; v.cost = +$('#ttCost', mo).value || 0; ui.ttEdit = null; save(); openTruckTypes(); });
+      $$('[data-ttdel]', mo).forEach((b) => b.onclick = () => { const v = S.vehicleTypes[+b.dataset.ttdel]; if (S.manifests.some((m) => m.vehicleType === v.id)) { toast('In use on a manifest, cannot delete'); return; } S.vehicleTypes.splice(+b.dataset.ttdel, 1); save(); openTruckTypes(); });
+    });
+    $('#modal').onclick = (e) => { if (e.target.id === 'modal' || e.target.closest('[data-close]')) { closeModal(); render(); } };
+  }
+
   function saveMfForm() {
     const r = route(); if (r[0] !== 'manifest') return; const m = manifest(r[1]); if (!m) return;
     $$('[data-mf]').forEach((el) => { m[el.dataset.mf] = el.value; });
@@ -266,7 +284,7 @@
     if (r.pcs <= 0) return;
     const ex = m.lines.find((l) => l.jobId === j.id);
     if (ex) { ex.pcs += r.pcs; ex.wgt = Math.round((+ex.wgt + r.wgt) * 10) / 10; ex.cube = Math.round((+ex.cube + r.cube) * 1000) / 1000; }
-    else m.lines.push({ jobId: j.id, pcs: r.pcs, wgt: r.wgt, cube: r.cube, pallets: 0 });
+    else m.lines.push({ jobId: j.id, pcs: r.pcs, wgt: r.wgt, cube: r.cube, pallets: 0, slac: r.pcs, customsRef: '', customsStatus: '', isDG: false, security: '', dims: '', refText: j.custRef || '', goods: '' });
     j.allocated = { pcs: j.pcs, wgt: j.wgt, cube: j.cube };
     refreshJobStatus(j);
   }
@@ -278,13 +296,30 @@
     m.lines = m.lines.filter((x) => x.jobId !== jobId);
   }
 
-  const MF_FIELDS = { id: 'Manifest', manifestType: 'Manifest Type', truck: 'Truck', haulier: 'Trucker', status: 'Status', type: 'Direction', date: 'Pickup Date' };
-  function mfValue(m, f) { return f === 'date' ? fmtDate(m.date) : String(m[f] || ''); }
+  const MF_FIELDS = { deliverTo: 'Deliver To', deliveryDate: 'Delivery Date', hawb: 'HAWB', it: 'IT Number', job: 'Job Number', id: 'Manifest Number', mawb: 'MAWB', pickupDate: 'Pickup Date', pickupFrom: 'Pickup From', podDate: 'POD Date', trucker: 'Trucker' };
+  // Each field returns the list of values a manifest has for it (line-level fields return one value per house).
+  function mfValues(m, f) {
+    const L = m.lines.map((l) => job(l.jobId));
+    switch (f) {
+      case 'deliverTo': return [(party(m.deliverParty) || {}).name || ''];
+      case 'deliveryDate': return [fmtDate(m.deliveryTime)];
+      case 'hawb': return L.map((j) => j.hbl);
+      case 'it': return L.map((j) => j.itNumber);
+      case 'job': return L.map((j) => j.id);
+      case 'id': return [m.id];
+      case 'mawb': return L.map((j) => j.mbl);
+      case 'pickupDate': return [fmtDate(m.pickupTime)];
+      case 'pickupFrom': return [(party(m.pickupParty) || {}).name || ''];
+      case 'podDate': return [m.pod ? fmtDate(m.pod.at) : ''];
+      case 'trucker': return [m.haulier];
+      default: return [];
+    }
+  }
   function viewManifests() {
     ui.mf = ui.mf || { rows: [{ f: '', v: '' }, { f: '', v: '' }, { f: '', v: '' }], applied: [], mtype: '' };
     const F = ui.mf;
     let list = S.manifests.slice().sort((a, b) => b.date.localeCompare(a.date) || b.id.localeCompare(a.id));
-    F.applied.forEach((r) => { list = list.filter((m) => mfValue(m, r.f).toLowerCase() === r.v.toLowerCase()); });
+    F.applied.forEach((r) => { list = list.filter((m) => mfValues(m, r.f).some((v) => String(v || '').toLowerCase() === r.v.toLowerCase())); });
     if (F.mtype) list = list.filter((m) => m.manifestType === F.mtype);
     const pName = (pid) => (party(pid) || { name: '' }).name;
     const cols = [
@@ -302,15 +337,15 @@
       { k: 'act', t: '', v: () => '', h: (m) => `<span style="display:inline-flex;gap:4px"><a class="btn sm" title="Print" href="#/manifest/${m.id}/print">🖨</a><a class="btn sm" title="Edit" href="#/manifest/${m.id}/houses">✎</a><a class="btn sm" title="Documents" href="#/manifest/${m.id}/docs">📎</a><button class="btn sm" title="Delete" data-delmf="${m.id}">✕</button></span>` },
     ];
     const fieldRows = F.rows.map((r, i) => {
-      const opts = r.f ? [...new Set(S.manifests.map((m) => mfValue(m, r.f)).filter(Boolean))].sort() : [];
-      return `<div style="display:grid;grid-template-columns:220px 1fr 40px;gap:10px;margin-bottom:8px">
-        <select class="input" data-mff="${i}"><option value="">Select</option>${Object.entries(MF_FIELDS).map(([k, l]) => `<option value="${k}" ${k === r.f ? 'selected' : ''}>${l}</option>`).join('')}</select>
+      const opts = r.f ? [...new Set(S.manifests.flatMap((m) => mfValues(m, r.f)).filter(Boolean))].sort() : [];
+      return `<div style="display:grid;grid-template-columns:minmax(200px,1fr) minmax(260px,2fr) 40px;gap:10px;margin-bottom:8px">
+        <select class="input" data-mff="${i}"><option value="">Select</option>${Object.entries(MF_FIELDS).sort((a, b) => a[1].localeCompare(b[1])).map(([k, l]) => `<option value="${k}" ${k === r.f ? 'selected' : ''}>${l}</option>`).join('')}</select>
         <select class="input" data-mfv="${i}"><option value="">Select an Option</option>${opts.map((o) => `<option ${o === r.v ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select>
         ${i ? `<button class="btn" data-mfdel="${i}">✖</button>` : '<span></span>'}</div>`;
     }).join('');
     return `<div class="page-head"><div><h1>Trucking Manifests</h1><div class="sub">Search, create and print truck manifests</div></div></div>
-      <div class="panel" style="max-width:900px"><div class="ph">Trucking Manifests <span>⌃</span></div><div class="pb">${fieldRows}
-        <div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn" data-mfsearch>🔍 Search</button><button class="btn light" data-mfreset>↺ Reset</button><button class="btn" data-mfadd>✚ Add Search Item</button></div></div></div>
+      <div class="panel"><div class="ph">Trucking Manifests <span>⌃</span></div><div class="pb">${fieldRows}
+        <div style="display:flex;gap:8px;justify-content:flex-end;align-items:center"><span class="muted" style="margin-right:auto">${F.applied.length ? 'Found ' + list.length + ' manifest(s)' : 'All conditions must match (AND)'}</span><button class="btn" data-mfsearch>🔍 Search</button><button class="btn light" data-mfreset>↺ Reset</button><button class="btn" data-mfadd>✚ Add Search Item</button></div></div></div>
       <div class="card table-card"><div class="table-head"><span>${F.applied.length ? 'Filtered: ' + F.applied.map((r) => MF_FIELDS[r.f] + ' = ' + esc(r.v)).join(' · ') : 'All manifests'}</span>
         <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">${searchBox('manifests', 'Search…')}
           <button class="btn light" data-mfxls>⇩ Download to Excel</button><button class="btn light" data-trucktypes>⛟ Truck Types</button>
@@ -347,29 +382,30 @@
     const avail = S.jobs.filter((j) => j.type === m.type && remaining(j).pcs > 0);
     const key = 'alloc-' + m.id;
     const cols = [
-      { k: 'ok', t: '', v: () => '', h: (j) => `<button class="btn sm" data-add="${j.id}">+ Add</button>` },
-      { k: 'id', t: 'Job number', v: (j) => j.id, h: (j) => `<b>${j.id}</b>` },
+      { k: 'ok', t: '', v: () => '', h: (j) => `<button class="tick" title="Allocate to this manifest" data-add="${j.id}">✔</button>` },
+      { k: 'id', t: 'JobNumber', v: (j) => j.id },
       { k: 'hbl', t: 'HBL', v: (j) => j.hbl },
       { k: 'mbl', t: 'MBL', v: (j) => j.mbl },
       { k: 'consignee', t: 'Consignee', v: (j) => j.consignee, wrap: true },
-      { k: 'pcs', t: 'Pcs avail.', v: (j) => remaining(j).pcs, num: true },
-      { k: 'wgt', t: 'Wgt avail.', v: (j) => remaining(j).wgt, h: (j) => n1(remaining(j).wgt), num: true },
-      { k: 'cube', t: 'Cube avail.', v: (j) => remaining(j).cube, h: (j) => n3(remaining(j).cube), num: true },
+      { k: 'pcs', t: 'PcsAvailable', v: (j) => remaining(j).pcs },
+      { k: 'wgt', t: 'WgtAvailable', v: (j) => remaining(j).wgt, h: (j) => remaining(j).wgt.toFixed(2) },
+      { k: 'cube', t: 'CubeAvailable', v: (j) => remaining(j).cube, h: (j) => remaining(j).cube.toFixed(2) },
     ];
     const t = mTotals(m);
     const rows = m.lines.map((l) => { const j = job(l.jobId); return `<tr>
-      <td><b>${j.id}</b></td><td>${esc(j.hbl)}</td><td>${esc(j.mbl)}</td><td class="wrap">${esc(j.consignee)}</td>
-      <td class="num">${j.pcs}</td><td class="num"><input class="cell" type="number" min="0" max="${j.pcs}" data-line="${j.id}:pcs" value="${l.pcs}"></td>
-      <td class="num">${n1(j.wgt)}</td><td class="num"><input class="cell" type="number" step="0.1" data-line="${j.id}:wgt" value="${l.wgt}"></td>
-      <td class="num">${n3(j.cube)}</td><td class="num"><input class="cell" type="number" step="0.001" data-line="${j.id}:cube" value="${l.cube}"></td>
-      <td class="num"><input class="cell" type="number" min="0" data-line="${j.id}:pallets" value="${l.pallets || 0}" style="width:60px"></td>
-      <td><button class="btn sm" data-remove="${j.id}" title="Remove from truck">✕</button></td></tr>`; }).join('');
-    return `<div class="card table-card" style="margin-bottom:14px"><div class="table-head"><h2>Allocated jobs on ${m.truck}</h2>
-        <div style="display:flex;gap:8px"><select class="input" data-status="${m.id}">${['Planned', 'In transit', 'Delivered'].map((s) => `<option ${s === m.status ? 'selected' : ''}>${s}</option>`).join('')}</select></div></div>
-      <div class="table-scroll"><table><thead><tr><th>Job</th><th>HBL</th><th>MBL</th><th>Consignee</th><th class="num">Pcs avail.</th><th class="num">Pcs selected</th><th class="num">Wgt avail.</th><th class="num">Wgt selected</th><th class="num">Cube avail.</th><th class="num">Cube selected</th><th class="num">Pallets</th><th></th></tr></thead>
-      <tbody>${rows || '<tr><td colspan="12" class="empty">No jobs on this truck yet. Add them from the list below.</td></tr>'}</tbody>
-      <tfoot><tr><td colspan="5">Total · ${m.lines.length} houses</td><td class="num">${t.pcs}</td><td></td><td class="num">${n1(t.wgt)}</td><td></td><td class="num">${n3(t.cube)}</td><td class="num">${t.pallets}</td><td></td></tr></tfoot></table></div></div>
-      <div class="card table-card"><div class="table-head"><h2>Available ${m.type} jobs</h2>${searchBox(key)}</div>${dataTable(key, cols, avail)}</div>`;
+      <td>${j.id}</td><td>${esc(j.hbl)}</td><td>${esc(j.mbl)}</td><td class="wrap">${esc(j.consignee)}</td>
+      <td>${j.pcs}</td><td class="y"><input class="cell" type="number" min="0" max="${j.pcs}" data-line="${j.id}:pcs" value="${l.pcs}"></td>
+      <td>${j.wgt.toFixed(2)}</td><td class="y"><input class="cell" type="number" step="0.1" data-line="${j.id}:wgt" value="${l.wgt}"></td>
+      <td>${j.cube.toFixed(2)}</td><td class="y"><input class="cell" type="number" step="0.001" data-line="${j.id}:cube" value="${l.cube}"></td>
+      <td class="y"><input class="cell" type="number" min="0" data-line="${j.id}:pallets" value="${l.pallets || 0}" style="width:60px"></td>
+      <td class="y"><input class="cell" type="number" min="0" data-line="${j.id}:slac" value="${l.slac != null ? l.slac : l.pcs}" style="width:60px"></td>
+      <td style="white-space:nowrap"><button class="icon-btn" title="Dimensions, references, goods" data-dims="${j.id}">📦</button><button class="icon-btn red" title="Remove" data-remove="${j.id}">🗑</button></td></tr>`; }).join('');
+    return `<div class="card table-card"><div class="table-head"><span>Display 10 records</span><span>Search: ${searchBox(key, '')}</span></div>${dataTable(key, cols, avail)}</div>
+      <h2 class="section-title">☞ Allocated Jobs</h2>
+      <div class="card table-card"><div class="table-scroll"><table class="blue-head"><thead><tr><th>JobNumber</th><th>HBL</th><th>MBL</th><th>Consignee</th><th>PcsAvailable</th><th>PcsSelected</th><th>WgtAvailable</th><th>WgtSelected</th><th>CubeAvailable</th><th>CubeSelected</th><th>Pallets</th><th>SLAC</th><th></th></tr></thead>
+      <tbody>${rows || '<tr><td colspan="13" class="empty">No data available in table</td></tr>'}</tbody>
+      ${m.lines.length ? `<tfoot><tr><td colspan="5">Total · ${m.lines.length} houses</td><td>${t.pcs}</td><td></td><td>${n1(t.wgt)}</td><td></td><td>${n3(t.cube)}</td><td>${t.pallets}</td><td>${m.lines.reduce((a, l) => a + (+l.slac || 0), 0)}</td><td></td></tr></tfoot>` : ''}</table></div></div>
+      <div class="no-print" style="margin-top:10px"><label class="muted">Truck status <select class="input" data-status="${m.id}">${['Planned', 'In transit', 'Delivered'].map((x) => `<option ${x === m.status ? 'selected' : ''}>${x}</option>`).join('')}</select></label></div>`;
   }
 
   function addrBlock(a) { return a ? `<div class="addr"><b>${esc(a.name)}</b>${esc(a.address)}<br>${esc(a.post)} ${esc(a.city)}<br>${esc(a.country)}</div>` : '<div class="addr muted">—</div>'; }
@@ -439,45 +475,70 @@
       <div style="margin-top:12px;display:flex;gap:8px"><button class="btn primary" data-podsave="${m.id}">Save POD</button>${p ? `<button class="btn light" data-podclear="${m.id}">Remove POD</button>` : ''}</div>`;
   }
 
+  // Code 39 barcode as inline SVG (same symbology as the hiCloud print).
+  const C39 = { '0': 'nnnwwnwnn', '1': 'wnnwnnnnw', '2': 'nnwwnnnnw', '3': 'wnwwnnnnn', '4': 'nnnwwnnnw', '5': 'wnnwwnnnn', '6': 'nnwwwnnnn', '7': 'nnnwnnwnw', '8': 'wnnwnnwnn', '9': 'nnwwnnwnn',
+    A: 'wnnnnwnnw', B: 'nnwnnwnnw', C: 'wnwnnwnnn', D: 'nnnnwwnnw', E: 'wnnnwwnnn', F: 'nnwnwwnnn', G: 'nnnnnwwnw', H: 'wnnnnwwnn', I: 'nnwnnwwnn', J: 'nnnnwwwnn', K: 'wnnnnnnww', L: 'nnwnnnnww', M: 'wnwnnnnwn',
+    N: 'nnnnwnnww', O: 'wnnnwnnwn', P: 'nnwnwnnwn', Q: 'nnnnnnwww', R: 'wnnnnnwwn', S: 'nnwnnnwwn', T: 'nnnnwnwwn', U: 'wwnnnnnnw', V: 'nwwnnnnnw', W: 'wwwnnnnnn', X: 'nwnnwnnnw', Y: 'wwnnwnnnn', Z: 'nwwnwnnnn', '-': 'nwnnnnwnw', '*': 'nwnnwnwnn' };
+  function barcode39(text, h = 40) {
+    let x = 0, bars = '';
+    ('*' + text.toUpperCase() + '*').split('').forEach((ch) => { const pat = C39[ch] || C39['-'];
+      pat.split('').forEach((w, i) => { const wd = w === 'w' ? 3 : 1; if (i % 2 === 0) bars += `<rect x="${x}" y="0" width="${wd}" height="${h}"/>`; x += wd; }); x += 1; });
+    return `<svg class="barcode" viewBox="0 0 ${x} ${h}" width="${x * 1.1}" height="${h}" preserveAspectRatio="none">${bars}</svg>`;
+  }
+  function printedBy() { return `Printed by <i>Demo user on Thursday December 17th 2026</i>`; }
+  function addrLines(a) { return a ? [a.name, a.address, a.city, a.post].filter(Boolean).map(esc).join('<br>') : ''; }
+
   function manifestPrint(m) {
     const { pickup, deliver } = manifestParties(m);
     const t = mTotals(m);
-    return `<div class="no-print" style="margin-bottom:12px"><button class="btn primary" onclick="window.print()">🖨 Print</button></div>
-    <div class="doc"><div class="doc-head"><img src="assets/logo.webp" alt=""><div style="text-align:right"><h2>Truck manifest</h2><div class="muted">${m.id} · Page 1</div></div></div>
-      <div class="cols"><div><b>Collect from</b><br>${esc(pickup.name)}<br>${esc(pickup.address)}<br>${esc(pickup.post)} ${esc(pickup.city)}</div>
-        <div><b>Deliver to</b><br>${esc(deliver.name)}<br>${esc(deliver.address)}<br>${esc(deliver.post)} ${esc(deliver.city)}</div>
-        <div><b>Pickup on:</b> ${m.pickupTime.replace('T', ' ')}<br><b>Deliver on:</b> ${m.deliveryTime.replace('T', ' ')}<br><b>Ops ref:</b> ${m.id}<br><b>Truck:</b> ${m.truck}</div></div>
-      <div style="margin-bottom:12px"><b>Trucking:</b> ${esc(m.haulier)} ${m.vehicle ? '· ' + esc(m.vehicle) : ''} ${m.driver ? '· ' + esc(m.driver) : ''}<br><b>Notes:</b> ${esc(m.notes)}</div>
-      <table><thead><tr><th>Job</th><th>MBL</th><th>HBL</th><th>Consignee</th><th class="num">Pcs</th><th class="num">Wgt</th><th class="num">Cube</th></tr></thead>
-      <tbody>${m.lines.map((l) => { const j = job(l.jobId); return `<tr><td>${j.id}</td><td>${esc(j.mbl)}</td><td>${esc(j.hbl)}</td><td>${esc(j.consignee)}</td><td class="num">${l.pcs}</td><td class="num">${n1(l.wgt)}</td><td class="num">${n3(l.cube)}</td></tr>`; }).join('')}</tbody>
-      <tfoot><tr><td colspan="4">Total no of shipments: ${m.lines.length}</td><td class="num">${t.pcs}</td><td class="num">${n1(t.wgt)}</td><td class="num">${n3(t.cube)}</td></tr></tfoot></table>
-      <div class="sign"><div>Pickup driver – print name</div><div>Trailer number</div><div>Seal number</div><div>Total pcs</div><div>Date</div><div>Time in</div><div>Time out</div><div>Signature</div></div>
-      <div class="sign"><div>Warehouse employee – print name</div><div>Signature</div><div>Time</div><div>Pcs</div></div>
-      <div class="foot">Printed from SGL Loads &amp; Billing demo on Thursday 17 December 2026</div></div>`;
+    const showRef = ui.showRef !== false, showDim = ui.showDim !== false;
+    const items = m.lines.map((l) => { const j = job(l.jobId); return `<tr><td>${esc(j.hbl)}</td><td>${esc(j.mbl)}</td><td>${j.id}</td><td class="c">${esc(l.customsStatus || '')}</td><td>${esc(l.customsRef || '')}</td><td class="r">${l.pallets || 0}</td><td class="r">${l.slac != null ? l.slac : l.pcs}</td><td class="r">${n1(l.wgt)}</td></tr>
+      ${showDim ? `<tr class="dims"><td colspan="8"><strong>Dims:</strong> ${esc(l.dims || '')}</td></tr>` : ''}
+      ${showRef ? `<tr class="dimsref"><td colspan="4"><strong>References:</strong> ${esc(l.refText || '')}</td><td colspan="4"><strong>Goods:</strong> ${esc(l.goods || '')}</td></tr>` : ''}`; }).join('');
+    const slac = m.lines.reduce((a, l) => a + (+(l.slac != null ? l.slac : l.pcs) || 0), 0);
+    const line = (label, w = 1) => `<div class="sl" style="flex:${w}"><span>${label}</span><i></i></div>`;
+    return `<div class="page-a4 print-manifest">
+      <table class="ph-head"><tr><td style="width:62%"><img src="assets/logo.webp" alt="" style="height:58px"></td>
+        <td class="c"><h3>${esc(m.manifestType || '')}</h3><h4>${m.id}</h4><div class="muted">Page 1</div>
+          <a class="no-print print-ico" onclick="window.print()" title="Print">🖨</a><div>${barcode39('NL' + m.id)}</div></td></tr></table>
+      <table class="ph-addr"><tr><td style="width:33%"><b>Collect From</b><br>${addrLines(pickup)}</td><td><b>Deliver To</b><br>${addrLines(deliver)}</td>
+        <td style="width:30%"><b>Pickup on:</b> ${fmtDate(m.pickupTime)}<br><br><b>Deliver on:</b> ${fmtDate(m.deliveryTime)}<br><br><b>Acc Ref:</b> ${esc((m.refs || {}).acc || '')}<br><b>Ops Ref:</b> ${esc((m.refs || {}).ops || '')}</td></tr></table>
+      <p><b>Trucking:</b> ${esc(m.haulier)}</p><p><b>Notes:</b><br>${esc(m.notes || '')}</p>
+      <div class="det-head"><b>Details</b><span class="no-print"><label><input type="checkbox" data-showref ${showRef ? 'checked' : ''}> Show Reference</label> <label><input type="checkbox" data-showdim ${showDim ? 'checked' : ''}> Show Dimensions</label></span></div>
+      <table class="print_item_list"><thead><tr><th style="width:100px">HBL</th><th style="width:150px">MBL</th><th class="c" style="width:70px">JOB</th><th class="c">Status</th><th style="width:150px">Customs Ref</th><th class="c" style="width:40px">PLT</th><th class="c" style="width:50px">SLAC</th><th class="c" style="width:60px">WGT</th></tr></thead>
+        <tbody>${items}<tr><td colspan="2"><b>TOTAL NO OF PACKAGE</b></td><td colspan="6" class="r"><b>${slac} SKID &nbsp;&nbsp;${t.pallets} PLT</b>&nbsp;&nbsp;<b>${n1(t.wgt)} KG</b></td></tr></tbody></table>
+      <div class="sign-box"><b>Pickup Driver</b>
+        <div class="sr">${line('Print Name:')}${line('Trailer Number:')}${line('Seal Number:')}</div>
+        <div class="sr">${line('Total PCS:')}${line('Date:')}${line('Time In:')}${line('Time Out:')}</div><hr>
+        <div class="sr"><div style="flex:1"><b>Consignee Information</b><br>Received By Consignee</div>${line('Time In:', 1.4)}${line('Time Out:', 1.4)}</div>
+        <div class="sr">${line('Print Name:', 1.3)}${line('Signature:', 1.3)}${line('Time:', .7)}${line('PCS:', .7)}</div></div>
+      <div class="printed-by">${printedBy()}</div></div>`;
   }
 
   function manifestCmr(m) {
     const { pickup, deliver } = manifestParties(m);
     const t = mTotals(m);
-    const box = (n, l, v) => `<div class="box"><small>${n}. ${l}</small>${v}</div>`;
-    return `<div class="no-print" style="margin-bottom:12px"><button class="btn primary" onclick="window.print()">🖨 Print</button></div>
-    <div class="doc cmr"><div class="doc-head"><div><b style="color:var(--red);font-size:20px">CMR</b><div class="muted">Vrachtbrief – Vervoerdocument / International consignment note</div></div><div style="text-align:right"><b>${m.id}</b><br><span class="muted">NL</span></div></div>
-      <div class="grid">
-        ${box(1, 'Sender (name, address, country)', `${esc(pickup.name)}<br>${esc(pickup.address)}, ${esc(pickup.post)} ${esc(pickup.city)}`)}
-        ${box(16, 'Carrier', esc(m.haulier) + (m.vehicle ? '<br>' + esc(m.vehicle) : ''))}
-        ${box(2, 'Consignee', `${esc(deliver.name)}<br>${esc(deliver.address)} ${esc(deliver.post)} ${esc(deliver.city)}`)}
-        ${box(17, 'Successive carriers', 'SGL REF: ' + m.id)}
-        ${box(3, 'Place of delivery', esc(deliver.city))}
-        ${box(18, 'Carrier reservations and observations', '')}
-        ${box(4, 'Place and date of taking over', `${esc(pickup.city)} · ${m.pickupTime.replace('T', ' ')}`)}
-        ${box(5, 'Documents attached', 'Manifest ' + m.id)}
-      </div>
-      <div class="box" style="min-height:160px"><small>6–12. Marks, packages, goods, gross weight, volume</small>
-        <table><thead><tr><th>MAWB</th><th>HAWB</th><th class="num">Pcs</th><th class="num">Kgs</th><th class="num">cbm</th></tr></thead>
-        <tbody>${m.lines.map((l) => { const j = job(l.jobId); return `<tr><td>${esc(j.mbl)}</td><td>${esc(j.hbl)}</td><td class="num">${l.pcs}</td><td class="num">${n1(l.wgt)}</td><td class="num">${n3(l.cube)}</td></tr>`; }).join('')}</tbody>
-        <tfoot><tr><td colspan="2">Total</td><td class="num">${t.pcs}</td><td class="num">${n1(t.wgt)}</td><td class="num">${n3(t.cube)}</td></tr></tfoot></table></div>
-      <div class="grid">${box(13, 'Sender instructions', '')}${box(19, 'Special agreements', '')}${box(21, 'Established in', 'Schiphol · ' + fmtDate(m.date))}${box(14, 'Payment instructions', '☒ Franco')}</div>
-      <div class="grid" style="grid-template-columns:1fr 1fr 1fr">${box(22, 'Signature sender', '')}${box(23, 'Signature carrier', '')}${box(24, 'Goods received – signature consignee', '')}</div></div>`;
+    const pos = (l, tp, w, extra = '') => `style="left:${(l / 794 * 100).toFixed(2)}%;top:${(tp / 1123 * 100).toFixed(2)}%;width:${(w / 794 * 100).toFixed(2)}%;${extra}"`;
+    const one = (a) => a ? `${esc(a.address)} ${esc(a.post)} ${esc(a.city)}` : '';
+    const loose = Math.max(0, m.lines.length - t.pallets);
+    return `<div class="page-a4 print-cmr"><img src="assets/cmr-blank.jpg" alt="" class="cmr-bg">
+      <a class="no-print print-ico" style="position:absolute;right:1%;top:0.5%" onclick="window.print()" title="Print">🖨</a>
+      <div class="f big" ${pos(560, 8, 60)}>XXXX</div>
+      <div class="f" ${pos(90, 58, 330)}><b>${esc(pickup.name)}</b><br>${esc(pickup.address)}<br>${esc(pickup.city)}<br>${esc(pickup.post)}</div>
+      <div class="f" ${pos(90, 152, 330)}><b>${esc(deliver.name)}</b><br>${one(deliver)}</div>
+      <div class="f" ${pos(90, 255, 330)}>${esc(deliver.city || '')}</div>
+      <div class="f" ${pos(250, 318, 170)}>${esc(pickup.post || '')} ${esc(pickup.city || '')}</div>
+      <div class="f" ${pos(90, 382, 330)}>As Per Attached Manifest <b>Documents</b><br><b>Customs Ref:</b> As Per Attached Manifest</div>
+      <div class="f" ${pos(435, 152, 330)}><b>${esc(m.haulier)}</b>${m.vehicle ? '<br>' + esc(m.vehicle) : ''}<br>${esc(vtype(m.vehicleType).name)}</div>
+      <div class="f" ${pos(435, 255, 330)}>HIC REF: ${m.id}</div>
+      <div class="f" ${pos(90, 450, 680)}><table class="cmr-goods"><tr><td style="width:75px">MAWB:</td><td>As Per Attached Manifest</td><td style="width:70px">${t.pcs} Pcs</td><td style="width:90px">${n1(t.wgt)} Kgs.</td><td style="width:70px">${t.cube.toFixed(2)} cbm</td></tr>
+        <tr><td>HAWB:</td><td>As Per Attached Manifest</td><td></td><td></td><td></td></tr><tr><td>Delivery Ref:</td><td>${esc((m.refs || {}).ops || '')}</td><td></td><td></td><td></td></tr></table>
+        <br><b>Dims:</b><div style="text-align:center;margin:10px 0">Total of ${t.pcs} cartons Packed onto ${t.pallets} Pallets &amp; ${loose} Loose</div>Total: ${t.pcs} PCS</div>
+      <div class="f big" ${pos(90, 893, 20)}>X</div>
+      <div class="f" ${pos(250, 938, 170)}>${new Date(m.pickupTime).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}</div>
+      <div class="f small" ${pos(88, 980, 220)}><b>${esc(pickup.name)}</b><br>${esc(pickup.address)}<br><br>Demo user</div>
+      <div class="f small" ${pos(318, 980, 220)}>${esc(m.haulier)}<br>Naam: ${esc(m.driver || '')}<br><br>Kenteken: ${esc(m.vehicle || '')}</div>
+      <div class="f small" ${pos(548, 1010, 220)}>${esc(deliver.name)}</div></div>`;
   }
 
   function manifestDocs(m) {
@@ -851,7 +912,7 @@
 
   // ---------- events ----------
   document.addEventListener('click', (e) => {
-    const t = e.target.closest('[data-sort],[data-page],[data-day],[data-truck],[data-allocate],[data-add],[data-remove],[data-savemf],[data-addms],[data-invoice],[data-check],[data-genall],[data-setinv],[data-recalc],[data-addline],[data-addrate],[data-delrate],[data-csv],[data-go],[data-ann],[data-refresh],[data-dash],[data-step],[data-newmf],[data-delmf],[data-mfsearch],[data-mfreset],[data-mfadd],[data-mfdel],[data-mfxls],[data-trucktypes],[data-podsave],[data-podclear],[data-repxls],[data-mapdir],[data-csedit],[data-tadd],[data-tdel],[data-tsearch],[data-treset],[data-bulkms],[data-href]');
+    const t = e.target.closest('[data-sort],[data-page],[data-day],[data-truck],[data-allocate],[data-add],[data-remove],[data-savemf],[data-addms],[data-invoice],[data-check],[data-genall],[data-setinv],[data-recalc],[data-addline],[data-addrate],[data-delrate],[data-csv],[data-go],[data-ann],[data-refresh],[data-dash],[data-step],[data-newmf],[data-delmf],[data-mfsearch],[data-mfreset],[data-mfadd],[data-mfdel],[data-mfxls],[data-trucktypes],[data-podsave],[data-podclear],[data-repxls],[data-mapdir],[data-csedit],[data-dims],[data-tadd],[data-tdel],[data-tsearch],[data-treset],[data-bulkms],[data-href]');
     if (!t || t.closest('#modal')) return;
     const d = t.dataset;
     if (e.target.matches('input[type=checkbox]')) return;
@@ -946,12 +1007,7 @@
     else if (d.mfadd !== undefined) { ui.mf.rows.push({ f: '', v: '' }); render(); }
     else if (d.mfdel) { ui.mf.rows.splice(+d.mfdel, 1); render(); }
     else if (d.mfxls !== undefined) downloadCsv('manifests.csv', [['Manifest', 'Type', 'Direction', 'Pickup From', 'Deliver To', 'Pickup Date', 'Delivery Date', 'Trucker', 'Vehicle Type', 'Houses', 'Pcs', 'Kg', 'Status']].concat(S.manifests.map((m) => [m.id, m.manifestType, m.type, (party(m.pickupParty) || {}).name, (party(m.deliverParty) || {}).name, m.pickupTime, m.deliveryTime, m.haulier, vtype(m.vehicleType).name, m.lines.length, mTotals(m).pcs, mTotals(m).wgt, m.status])));
-    else if (d.trucktypes !== undefined) {
-      modal(`<h3>Truck Types</h3><table><thead><tr><th>Code</th><th>Name</th><th class="num">Max kg</th><th class="num">Cost per run €</th></tr></thead><tbody>${S.vehicleTypes.map((v, i) => `<tr><td>${v.id}</td><td><input class="input" data-vt="${i}:name" value="${esc(v.name)}"></td><td class="num"><input class="input" style="width:90px" type="number" data-vt="${i}:maxKg" value="${v.maxKg}"></td><td class="num"><input class="input" style="width:90px" type="number" data-vt="${i}:cost" value="${v.cost}"></td></tr>`).join('')}</tbody></table>
-        <div class="foot"><button class="btn primary" id="vtOk">Save</button></div>`, (mo) => {
-        $('#vtOk', mo).onclick = () => { $$('[data-vt]', mo).forEach((el) => { const [i, f] = el.dataset.vt.split(':'); S.vehicleTypes[+i][f] = f === 'name' ? el.value : +el.value; }); save(); closeModal(); render(); toast('Truck types saved'); };
-      });
-    }
+    else if (d.trucktypes !== undefined) { ui.ttEdit = null; openTruckTypes(); }
     else if (d.podsave) {
       const m = manifest(d.podsave); const f = $('#podFile').files[0];
       m.pod = { signedBy: $('#podBy').value || 'Unknown', at: $('#podAt').value, file: f ? f.name : (m.pod ? m.pod.file : '') };
@@ -961,6 +1017,16 @@
     }
     else if (d.podclear) { manifest(d.podclear).pod = null; save(); render(); }
     else if (d.repxls !== undefined) { const R = REPORTS[ui.report || 'trucks']; downloadCsv('report.csv', [['Item', 'Value']].concat(R.rows())); }
+    else if (d.dims) {
+      const m = manifest(route()[1]); const l = m.lines.find((x) => x.jobId === d.dims);
+      modal(`<h3>${d.dims} · dimensions &amp; references</h3>
+        <div class="field"><label>Dims</label><input class="input" id="dmD" style="width:100%" placeholder="1 @ 51 x 28 x 66 cms" value="${esc(l.dims || '')}"></div>
+        <div class="field" style="margin-top:8px"><label>References</label><input class="input" id="dmR" style="width:100%" value="${esc(l.refText || '')}"></div>
+        <div class="field" style="margin-top:8px"><label>Goods</label><input class="input" id="dmG" style="width:100%" value="${esc(l.goods || '')}"></div>
+        <div class="foot"><button class="btn light" data-close>Cancel</button><button class="btn primary" id="dmOk">Save</button></div>`, (mo) => {
+        $('#dmOk', mo).onclick = () => { l.dims = $('#dmD').value; l.refText = $('#dmR').value; l.goods = $('#dmG').value; save(); closeModal(); render(); toast('Saved'); };
+      });
+    }
     else if (d.csedit) {
       const m = manifest(d.csedit); const c = costSale(m);
       modal(`<h3>Cost/Sale · ${m.id}</h3><div class="form-grid" style="grid-template-columns:1fr 1fr">
@@ -1006,6 +1072,8 @@
     const d = e.target.dataset;
     if (d.sel !== undefined) { e.target.checked ? ui.sel.add(d.sel) : ui.sel.delete(d.sel); render(); }
     else if (d.selall !== undefined) { $$('[data-sel]').forEach((c) => { if (!c.disabled) (e.target.checked ? ui.sel.add(c.dataset.sel) : ui.sel.delete(c.dataset.sel)); }); render(); }
+    else if (d.showref !== undefined) { ui.showRef = e.target.checked; render(); }
+    else if (d.showdim !== undefined) { ui.showDim = e.target.checked; render(); }
     else if (d.mff !== undefined) { ui.mf.rows[+d.mff] = { f: e.target.value, v: '' }; render(); }
     else if (d.mfv !== undefined) { ui.mf.rows[+d.mfv].v = e.target.value; }
     else if (d.mftype !== undefined) { ui.mf.mtype = e.target.value; ui.page.manifests = 1; render(); }

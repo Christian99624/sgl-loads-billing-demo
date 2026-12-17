@@ -221,3 +221,51 @@ tfoot td { font-weight: 700; background: #f6f7f9 !important; }
   .page-head { border: 0; }
   .doc { border: 0; max-width: none; padding: 0; }
 }
+
+/* Manifest Allocation (hiCloud style) */
+.tick { border: 0; background: none; color: #2f9a3e; font-size: 16px; cursor: pointer; padding: 0 4px; }
+.tick:hover { transform: scale(1.25); }
+.icon-btn { border: 0; background: none; cursor: pointer; font-size: 15px; padding: 0 3px; }
+.section-title { color: var(--link); font-weight: 400; font-size: 19px; margin: 20px 0 10px; }
+table.blue-head th { color: var(--link); }
+td.y { background: #fff8c9 !important; }
+td.y .cell { background: transparent; border-color: transparent; }
+td.y .cell:focus { background: #fff; border-color: #e5c84f; }
+
+/* A4 print pages: manifest and CMR look the same everywhere */
+.page-a4 { width: 794px; max-width: 100%; margin: 0 auto; background: #fff; color: #222; font-size: 12px; position: relative; }
+.print-manifest { padding: 18px 26px; border: 1px solid var(--line); }
+.print-manifest h3 { margin: 0; font-size: 20px; font-weight: 400; }
+.print-manifest h4 { margin: 6px 0; font-size: 16px; font-weight: 400; }
+.print-manifest table { width: 100%; border-collapse: collapse; }
+.print-manifest td, .print-manifest th { border: 0; padding: 2px 4px; font-size: 11.5px; white-space: normal; vertical-align: top; cursor: default; }
+.print-manifest .c { text-align: center; } .print-manifest .r { text-align: right; }
+.ph-head td { padding-bottom: 14px; } .ph-addr td { line-height: 1.45; }
+.print-ico { cursor: pointer; font-size: 20px; color: var(--green); text-decoration: none; display: inline-block; margin: 2px 0; }
+.det-head { display: flex; justify-content: space-between; margin-top: 8px; }
+.det-head label { margin-left: 10px; font-size: 12px; }
+.print_item_list { border: 1px solid #ccc; margin-top: 4px; }
+.print_item_list thead th { background: #f2f2f2; border-bottom: 1px solid #ccc; color: #444; font-size: 11px; }
+.print_item_list tbody td { border-top: 1px solid #e3e3e3 !important; background: #fff !important; }
+.sign-box { border: 1px solid #ccc; margin-top: 18px; padding: 8px 6px 12px; }
+.sign-box hr { border: 0; border-top: 1px solid #ccc; margin: 16px 0 10px; }
+.sr { display: flex; gap: 14px; margin-top: 14px; align-items: flex-end; }
+.sl { display: flex; gap: 6px; align-items: flex-end; }
+.sl span { white-space: nowrap; } .sl i { flex: 1; border-bottom: 1px solid #333; height: 14px; min-width: 40px; }
+.printed-by { text-align: right; font-size: 11px; margin-top: 12px; }
+.barcode { display: inline-block; margin-top: 6px; }
+.print-cmr { border: 1px solid var(--line); }
+.cmr-bg { width: 100%; display: block; }
+.print-cmr .f { position: absolute; font-size: 12px; line-height: 1.35; color: #111; }
+.print-cmr .f.big { font-size: 20px; font-weight: 700; }
+.print-cmr .f.small { font-size: 10.5px; }
+.cmr-goods { width: 100%; border-collapse: collapse; }
+.cmr-goods td { border: 0 !important; padding: 1px 2px; font-size: 12px; background: transparent !important; white-space: nowrap; }
+
+@media print {
+  @page { size: A4; margin: 0; }
+  .tab-body { border: 0; padding: 0; }
+  .page-head, .toast { display: none !important; }
+  .page-a4 { border: 0; margin: 0; width: 210mm; }
+  .print-manifest { padding: 10mm 12mm; }
+}

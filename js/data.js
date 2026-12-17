@@ -40,10 +40,13 @@
 
   const MANIFEST_TYPES = ['CustomerCollection', 'PortDelivery', 'PortCollection', 'CustomerDelivery', 'SonyPencoedPickup', 'SonyPencoedDelivery', 'HICUK_HICNL'];
   const VEHICLE_TYPES = [
-    { id: 'VAN', name: 'Van (3.5t)', maxKg: 1200, cost: 95 },
-    { id: 'BOX', name: 'Box truck (7.5t)', maxKg: 3500, cost: 145 },
-    { id: 'RIGID', name: 'Rigid (18t)', maxKg: 9000, cost: 210 },
-    { id: 'TRAILER', name: 'Trailer (40ft)', maxKg: 24000, cost: 320 },
+    { id: 'T53', name: '53ft Trailer', maxKg: 24000, cost: 340 },
+    { id: 'BAK', name: 'Bakwagen', maxKg: 7000, cost: 165 },
+    { id: 'BOB', name: 'Bobtail', maxKg: 9000, cost: 190 },
+    { id: 'FLAT', name: 'Flatbed', maxKg: 20000, cost: 280 },
+    { id: 'MEGA', name: 'MEGA Trailer', maxKg: 25000, cost: 360 },
+    { id: 'ROLL', name: 'Roller-Bed', maxKg: 18000, cost: 260 },
+    { id: 'VAN', name: 'Van', maxKg: 1200, cost: 95 },
   ];
   // Address book: parties with one or more addresses (pickup / delivery choices).
   const PARTIES = [
@@ -81,6 +84,7 @@
       shipper, consignee: cust.name, customerId: cust.id, custRef: hbl,
       eta: WEEK[int(1, 5)], pcs, wgt, cube: Math.round(wgt / 167 * 1000) / 1000,
       origin, destination: 'NLAMS', flight: pick(FLIGHTS),
+      itNumber: rnd() > 0.5 ? 'IT' + pad(int(1000000, 9999999), 7) : '',
       allocated: { pcs: 0, wgt: 0, cube: 0 },
     };
   }
@@ -96,6 +100,7 @@
       shipper: cust.name, consignee: pick(EXPORT_CONSIGNEES), customerId: cust.id, custRef: '',
       eta: WEEK[int(2, 6)], pcs, wgt, cube: Math.round(wgt / 167 * 100) / 100,
       origin: pick(['NLAMS', 'NLTLB', 'NLRTM']), destination: pick(EXPORT_DEST), flight: 'Road',
+      itNumber: rnd() > 0.6 ? 'IT' + pad(int(1000000, 9999999), 7) : '',
       allocated: { pcs: 0, wgt: 0, cube: 0 },
     };
   }
@@ -134,7 +139,7 @@
         manifestType: imp ? pick(['PortCollection', 'CustomerDelivery']) : pick(['CustomerCollection', 'PortDelivery', 'SonyPencoedDelivery']),
         pickupParty: imp ? 'NLHICAMS' : 'SGLAMS', pickupAddr: imp ? 'A1' : 'A5',
         deliverParty: imp ? 'SGLAMS' : pick(['TNT', 'UPS', 'SONYUK']), deliverAddr: '',
-        pickup: imp ? PICKUPS[0].id : '', haulier: pick(HAULIERS2), vehicleType: pick(['BOX', 'RIGID', 'VAN']),
+        pickup: imp ? PICKUPS[0].id : '', haulier: pick(HAULIERS2), vehicleType: pick(['BAK', 'BOB', 'VAN', 'ROLL']),
         pickupTime: date + 'T07:00', deliveryTime: date + 'T10:30',
         driver: pick(['P. de Vries', 'M. Jansen', 'K. Bakker', '']), vehicle: pick(['72-BLK-3', 'VX-881-N', '']),
         pickupBy: '', deliveredBy: '', refs: { acc: '', ops: '', confirmed: false },
@@ -143,7 +148,8 @@
       m.deliverAddr = PARTIES.find((x) => x.id === m.deliverParty).addresses[0].id;
       jobIds.forEach((jid) => {
         const j = jobs.find((x) => x.id === jid);
-        m.lines.push({ jobId: jid, pcs: j.pcs, wgt: j.wgt, cube: j.cube, pallets: int(0, 3), customsRef: rnd() > 0.5 ? 'MRN26NL' + pad(int(100000, 999999), 6) : '', customsStatus: pick(['T1', 'Cleared', '']), isDG: false, security: rnd() > 0.3 ? 'SPX' : '' });
+        m.lines.push({ jobId: jid, pcs: j.pcs, wgt: j.wgt, cube: j.cube, pallets: int(0, 3), customsRef: rnd() > 0.5 ? 'MRN26NL' + pad(int(100000, 999999), 6) : '', customsStatus: pick(['T1', 'Cleared', '']), isDG: false, security: rnd() > 0.3 ? 'SPX' : '',
+          slac: j.pcs, dims: rnd() > 0.5 ? `${j.pcs} @ ${int(30, 120)} x ${int(20, 80)} x ${int(20, 90)} cms` : '', refText: 'EXPCD' + int(9000, 9999) + ' ' + pick(['STD AVC DS', 'STD B6427', 'STD ECM W5/W5T', 'EXP OCCELLUS PL']), goods: pick(['Electronics', 'Spare parts', 'Consumer goods', '']) });
         j.allocated = { pcs: j.pcs, wgt: j.wgt, cube: j.cube };
         j.status = 'Allocated';
       });
@@ -171,7 +177,7 @@
     imp[20].mbl = ''; imp[21].hbl = imp[22].hbl; exp[10].destination = '';
 
     return {
-      version: 4, jobs, manifests, rates: RATES.map((r) => ({ ...r })), invoices: [],
+      version: 5, jobs, manifests, rates: RATES.map((r) => ({ ...r })), invoices: [],
       customers: CUSTOMERS, pickups: PICKUPS, hauliers: HAULIERS2, parties: PARTIES, manifestTypes: MANIFEST_TYPES, vehicleTypes: VEHICLE_TYPES, carriers: CARRIERS,
       trucks: { import: IMPORT_TRUCKS, export: EXPORT_TRUCKS }, week: WEEK,
       nextInvoice: 1,
@@ -183,7 +189,7 @@
     load() {
       try {
         const s = JSON.parse(localStorage.getItem(KEY));
-        if (s && s.version === 4) return s;
+        if (s && s.version === 5) return s;
       } catch (e) { /* ignore */ }
       const s = build(); this.save(s); return s;
     },
