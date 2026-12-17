@@ -59,7 +59,7 @@
     const body = slice.length ? slice.map((r) => {
       const id = opts.rowId ? opts.rowId(r) : '';
       const sel = selectable && ui.sel.has(id);
-      return `<tr class="${sel ? 'selected' : ''}" ${opts.href ? `data-href="${opts.href(r)}" style="cursor:pointer"` : ''}>` +
+      return `<tr class="${sel ? 'selected' : ''} ${opts.rowClass ? opts.rowClass(r) : ''}" ${opts.href ? `data-href="${opts.href(r)}" style="cursor:pointer"` : ''}>` +
         (selectable ? `<td><input type="checkbox" data-sel="${esc(id)}" ${sel ? 'checked' : ''} ${opts.selectable && !opts.selectable(r) ? 'disabled' : ''}></td>` : '') +
         cols.map((c) => `<td class="${c.num ? 'num' : ''} ${c.wrap ? 'wrap' : ''}">${c.h ? c.h(r) : esc(c.v(r))}</td>`).join('') + '</tr>';
     }).join('') : `<tr><td colspan="${cols.length + (selectable ? 1 : 0)}" class="empty">No records</td></tr>`;
@@ -138,70 +138,38 @@
     const todayM = S.manifests.filter((m) => m.date === today);
     const unbilled = checks().find((c) => c.k === 'unbilled').items;
     const draft = S.invoices.filter((i) => i.status === 'Draft');
-    const billedNet = S.invoices.reduce((s, i) => s + i.net, 0);
-    const inStock = S.manifests.filter((m) => m.type === 'import' && m.status === 'Delivered').reduce((s, m) => s + mTotals(m).pcs, 0);
-    const delivered = S.manifests.filter((m) => m.status === 'Delivered').length;
-    const transit = S.manifests.filter((m) => m.status === 'In transit').length;
-    const planned = S.manifests.filter((m) => m.status === 'Planned').length;
-    const tot = S.manifests.length || 1;
+    const counters = [
+      ['Shipments Processed', 1681582 + S.manifests.reduce((a, m) => a + m.lines.length, 0)],
+      ['Trucks Processed', 48210 + S.manifests.length],
+      ['Invoices Created', 244422 + S.invoices.length],
+      ['Documents Published', 907704 + S.manifests.reduce((a, m) => a + (m.docs ? m.docs.length : 0), 0)],
+    ];
+    const annCols = [
+      { k: 'cat', t: 'Category', v: (a) => a.cat, h: (a) => `${a.pin ? '✔ ' : ''}<b>${esc(a.cat)}</b>` },
+      { k: 'title', t: 'Title', v: (a) => a.title, h: (a) => `<a class="ann" data-ann="${esc(a.title)}">${esc(a.title)}</a>`, wrap: true },
+      { k: 'by', t: 'Posted By', v: (a) => a.by, h: (a) => `<b>${esc(a.by)}</b>` },
+      { k: 'on', t: 'Posted On', v: (a) => a.on, h: (a) => `<b>${fmtDate(a.on)} ${a.on.slice(11, 16)}</b>` },
+    ];
+    const ann = window.ANNOUNCEMENTS.slice().sort((a, b) => (b.pin - a.pin) || b.on.localeCompare(a.on));
     const attention = [
       ...unbilled.map((m) => ({ pill: '<span class="pill red">unbilled</span>', t: `Manifest ${m.id} · ${m.truck} delivered, no invoice yet`, href: `#/manifest/${m.id}/billing`, d: fmtDate(m.date) })),
       ...todayM.filter((m) => m.status === 'Planned').map((m) => ({ pill: '<span class="pill blue">planned</span>', t: `${m.truck} · ${m.type} · ${m.lines.length} houses · ${m.haulier}`, href: `#/manifest/${m.id}/houses`, d: 'today' })),
       ...draft.map((i) => ({ pill: '<span class="pill amber">draft</span>', t: `Invoice ${i.id} · ${customer(i.customerId).name} · ${eur(i.total)}`, href: `#/invoice/${i.id}`, d: fmtDate(i.date) })),
     ];
-    const totals = S.manifests.length;
-    const counters = [
-      ['Shipments processed', 1681582 + S.manifests.reduce((a, m) => a + m.lines.length, 0)],
-      ['Trucks processed', 48210 + totals],
-      ['Invoices created', 244422 + S.invoices.length],
-      ['Documents published', 907704 + S.manifests.reduce((a, m) => a + (m.docs ? m.docs.length : 0), 0)],
-    ];
-    const annCols = [
-      { k: 'cat', t: 'Category', v: (a) => a.cat, h: (a) => `${a.pin ? '<span title="Pinned">📌</span> ' : ''}<span class="pill ${{ System: 'blue', Billing: 'red', Project: 'amber', Warehouse: 'green' }[a.cat] || ''}">${esc(a.cat)}</span>` },
-      { k: 'title', t: 'Title', v: (a) => a.title, h: (a) => `<a class="ann" data-ann="${esc(a.title)}">${esc(a.title)}</a>`, wrap: true },
-      { k: 'by', t: 'Posted by', v: (a) => a.by },
-      { k: 'on', t: 'Posted on', v: (a) => a.on, h: (a) => fmtDate(a.on) + ' ' + a.on.slice(11, 16) },
-    ];
-    const ann = window.ANNOUNCEMENTS.slice().sort((a, b) => (b.pin - a.pin) || b.on.localeCompare(a.on));
-    return `
-    <section class="hero">
-      <div class="kicker">Thursday, 17 December 2026 · SGL Warehouse Amsterdam</div>
-      <h1>Good morning</h1>
-      <p>You have <b>${avail(imp).length} import</b> and <b>${avail(exp).length} export</b> jobs waiting for a truck, <b>${todayM.length} truck runs</b> today and <b>${unbilled.length}</b> delivered manifests to invoice.</p>
-      <div class="actions">
-        <a class="btn primary" href="#/import">+ Plan import truck</a>
-        <a class="btn ghost" href="#/export">Plan export truck</a>
-        <a class="btn ghost" href="#/checks">Billing checks</a>
-        <a class="btn ghost" href="#/invoices">Invoices</a>
-      </div>
-    </section>
+    return `<div class="page-head"><div><h1>Notifications</h1><div class="sub">Thursday 17 December 2026 · SGL Warehouse Amsterdam</div></div></div>
+    <div class="counters">${counters.map(([t, v]) => `<div><span>${t}</span><b>${v.toLocaleString('en-GB')}</b></div>`).join('')}</div>
+    <div class="card table-card"><div class="table-head"><span>Display 10 records</span>${searchBox('ann')}</div>${dataTable('ann', annCols, ann, { rowClass: (a) => a.pin ? 'pinned' : '' })}</div>
+    <div class="section-label">Today</div>
     <div class="stats">
       ${stat('⇩', avail(imp).length, 'Import available', `${imp.length} jobs this week`)}
       ${stat('⇧', avail(exp).length, 'Export available', `${exp.length} jobs this week`)}
-      ${stat('▤', todayM.length, 'Trucks today', `${S.manifests.length} manifests this week`)}
+      ${stat('⛟', todayM.length, 'Trucks today', `${S.manifests.length} manifests this week`)}
       ${stat('!', unbilled.length, 'Unbilled', 'delivered, not invoiced', unbilled.length ? 'color:var(--red)' : '')}
-      ${stat('€', eur(billedNet).replace('€ ', '€'), 'Invoiced (net)', `${S.invoices.length} invoices`)}
-    </div>
-    <div class="counters">${counters.map(([t, v]) => `<div><span>${t}</span><b>${v.toLocaleString('en-GB')}</b></div>`).join('')}</div>
-    <div class="card table-card" style="margin-top:14px"><div class="table-head"><h2>Notifications</h2>${searchBox('ann')}</div>${dataTable('ann', annCols, ann)}</div>
-    <div class="section-label">Our tools</div>
-    <div class="tools">
-      <div class="card tool" data-go="#/manifests"><span class="tag">Truck manifests</span><div style="font-size:22px;color:var(--red)">▤</div>
-        <h3>${S.manifests.length} runs</h3><p>${delivered} delivered · ${transit} in transit · ${planned} planned</p>
-        <div class="bar"><i style="width:${delivered / tot * 100}%;background:var(--green)"></i><i style="width:${transit / tot * 100}%;background:var(--amber)"></i><i style="width:${planned / tot * 100}%;background:var(--blue)"></i></div></div>
-      <div class="card tool" data-go="#/checks"><span class="tag">Billing checks</span><div style="font-size:22px;color:var(--red)">✓</div>
-        <h3>${checks().filter((c) => !c.ok && c.items.length).length} issues</h3><p>Data quality before invoicing</p>
-        <button class="btn sm" style="width:100%;justify-content:center;color:var(--red)">Open checks →</button></div>
-      <div class="card tool" data-go="#/invoices"><span class="tag">Invoices</span><div style="font-size:22px;color:var(--red)">€</div>
-        <h3>${S.invoices.length} invoices</h3><p>${draft.length} draft · ${S.invoices.filter((i) => i.status === 'Paid').length} paid</p>
-        <button class="btn sm" style="width:100%;justify-content:center;color:var(--red)">Create invoices →</button></div>
-      <div class="card tool" data-go="#/warehouse"><span class="tag">Inventory</span><div style="font-size:22px;color:var(--red)">▣</div>
-        <h3>${inStock} pcs</h3><p>SGL AMS WH · received from import trucks</p>
-        <button class="btn sm" style="width:100%;justify-content:center;color:var(--red)">Open inventory →</button></div>
+      ${stat('€', eur(S.invoices.reduce((s, i) => s + i.net, 0)), 'Invoiced (net)', `${S.invoices.length} invoices`)}
     </div>
     <div class="grid-2">
       <div class="card"><h2>Needs attention <a class="btn link" href="#/manifests">All manifests →</a></h2>
-        ${attention.length ? attention.slice(0, 9).map((a) => `<a class="list-row" href="${a.href}">${a.pill}<span class="grow">${esc(a.t)}</span><span class="muted">${a.d}</span></a>`).join('') : '<div class="empty">All clear</div>'}
+        ${attention.length ? attention.slice(0, 8).map((a) => `<a class="list-row" href="${a.href}">${a.pill}<span class="grow">${esc(a.t)}</span><span class="muted">${a.d}</span></a>`).join('') : '<div class="empty">All clear</div>'}
       </div>
       <div class="card"><h2>Today's trucks</h2>
         ${todayM.map((m) => `<a class="list-row" href="#/manifest/${m.id}/houses"><b style="width:48px">${m.truck}</b><span class="grow">${esc(m.haulier)}<br><span class="muted">${m.lines.length} houses · ${n1(mTotals(m).wgt)} kg</span></span>${statusPill(m.status)}</a>`).join('') || '<div class="empty">No trucks planned</div>'}
@@ -218,47 +186,48 @@
     const key = 'plan-' + type;
     const tabs = S.week.map((d, i) => {
       const n = S.manifests.filter((m) => m.type === type && m.date === d).length;
-      return `<button data-day="${type}:${i}" class="${i === di ? 'active' : ''}">${DAYS[i]} <span class="n">${fmtDate(d).slice(0, 5)}${n ? ' · ' + n : ''}</span></button>`;
+      return `<button data-day="${type}:${i}" class="${i === di ? 'active' : ''}">${DAYS[i]}${n ? `<span class="n">(${n})</span>` : ''}</button>`;
     }).join('');
     const truckTiles = trucks.map((t) => {
       const m = S.manifests.find((x) => x.type === type && x.truck === t && x.date === day);
-      const tt = m ? mTotals(m) : null;
-      return `<div class="truck ${m ? 'has' : ''}" data-truck="${t}"><div class="code">🚚 ${t}</div>
-        <div class="meta">${m ? `${m.lines.length} houses · ${tt.pcs} pcs<br>${n1(tt.wgt)} kg` : 'empty<br>&nbsp;'}</div>
-        ${m ? `<span class="badge">${statusPill(m.status)}</span>` : ''}</div>`;
+      const tt = m ? mTotals(m) : { pcs: 0, wgt: 0 };
+      return `<div class="truck ${m ? 'has' : ''}" data-truck="${t}" title="${m ? m.id + ' · ' + m.status : 'Click to open a new manifest'}">
+        <span class="bl" title="Houses">🛒 ${m ? m.lines.length : 0}</span><span class="br" title="Kg">⬢ ${m ? n1(tt.wgt) : 0}</span>
+        <div class="code">⛟ ${t}</div>${m ? `<span class="badge">${statusPill(m.status)}</span>` : '<div class="meta">empty</div>'}</div>`;
     }).join('');
     const cols = [
-      { k: 'status', t: 'Status', v: (j) => j.status, h: (j) => statusPill(j.status) },
-      { k: 'id', t: 'Job', v: (j) => j.id, h: (j) => `<b>${j.id}</b>` },
+      { k: 'status', t: 'Status', v: (j) => j.status },
+      { k: 'id', t: 'Job', v: (j) => j.id },
       { k: 'hbl', t: 'HBL', v: (j) => j.hbl },
-      { k: 'mbl', t: 'BL number', v: (j) => j.mbl },
+      { k: 'mbl', t: 'BL Number', v: (j) => j.mbl },
       { k: 'shipper', t: 'Shipper', v: (j) => j.shipper, wrap: true },
       { k: 'consignee', t: 'Consignee', v: (j) => j.consignee, wrap: true },
+      { k: 'custRef', t: 'CustRef', v: (j) => j.custRef },
       { k: 'eta', t: 'ETA', v: (j) => j.eta, h: (j) => fmtDate(j.eta) },
-      { k: 'pcs', t: 'Pcs', v: (j) => remaining(j).pcs, num: true },
+      { k: 'pcs', t: 'PCs', v: (j) => remaining(j).pcs, num: true },
       { k: 'wgt', t: 'Wgt', v: (j) => remaining(j).wgt, h: (j) => n1(remaining(j).wgt), num: true },
       { k: 'cube', t: 'Cube', v: (j) => remaining(j).cube, h: (j) => n3(remaining(j).cube), num: true },
       { k: 'origin', t: 'Origin', v: (j) => j.origin },
       { k: 'dest', t: 'Destination', v: (j) => j.destination },
-      { k: 'flight', t: 'Flight', v: (j) => j.flight },
+      { k: 'flight', t: 'Flight No', v: (j) => j.flight },
     ];
     const selCount = [...ui.sel].filter((id) => jobs.some((j) => j.id === id)).length;
     return `
-    <div class="page-head"><div><h1>SLE ${type === 'import' ? 'Import' : 'Export'}</h1><div class="sub">Week 14/12/2026 – 20/12/2026 · pick a day, then click a truck or select jobs to allocate</div></div>
-      <a class="btn" href="#/manifests">Truck manifests →</a></div>
-    <div class="toolbar"><div class="tabs">${tabs}</div></div>
-    <div class="trucks">${truckTiles}</div>
+    <div class="page-head"><div><h1>SLE ${type === 'import' ? 'Import' : 'Export'}</h1><div class="sub">Pick a day, then click a truck, or tick jobs below and press "Allocate to truck"</div></div>
+      <a class="btn light" href="#/manifests">Trucking Manifest →</a></div>
+    <div class="datebar"><b>Date :</b> ${fmtDate(S.week[0])} <b>To</b> ${fmtDate(S.week[6])}</div>
+    <div class="tabs">${tabs}</div>
+    <div class="tab-body"><div class="trucks">${truckTiles}</div></div>
     <div class="card table-card">
-      <div class="table-head"><h2>Available jobs <span class="muted" style="font-weight:400;font-size:13px">${DAYS[di]} ${fmtDate(day)}</span></h2>
+      <div class="table-head"><h2>☰ Available Jobs <span class="muted" style="font-size:12.5px">${DAYS[di]} ${fmtDate(day)}</span></h2>
         <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
-          <label class="muted" style="font-size:13px"><input type="checkbox" data-onlyday="${type}" ${ui.onlyDay[type] ? 'checked' : ''}> Only ETA this day</label>
-          ${searchBox(key)}
+          <label class="muted" style="font-size:12.5px"><input type="checkbox" data-onlyday="${type}" ${ui.onlyDay[type] ? 'checked' : ''}> Only ETA this day</label>
+          <span>Search:</span>${searchBox(key, '')}
           <button class="btn primary" data-allocate="${type}" ${selCount ? '' : 'disabled'}>Allocate ${selCount || ''} to truck →</button>
         </div></div>
       ${dataTable(key, cols, jobs, { select: true, rowId: (j) => j.id })}
     </div>`;
   }
-
   function openOrCreateManifest(type, truck, date, jobIds) {
     let m = S.manifests.find((x) => x.type === type && x.truck === truck && x.date === date);
     if (!m) {
@@ -322,8 +291,8 @@
     else body = manifestBilling(m);
     return `<div class="page-head"><div><h1>Manifest ${m.id} · ${m.truck}</h1>
         <div class="sub">${m.type === 'import' ? 'SLE Import' : 'SLE Export'} · ${DAYS[S.week.indexOf(m.date)] || ''} ${fmtDate(m.date)} · ${m.lines.length} houses · ${t.pcs} pcs · ${n1(t.wgt)} kg · ${statusPill(m.status)}</div></div>
-        <a class="btn" href="#/${m.type}">← Back to ${m.type}</a></div>
-      <div class="subtabs no-print">${tabs.map(([k, l]) => `<a href="#/manifest/${m.id}/${k}" class="${k === tab ? 'active' : ''}">${l}</a>`).join('')}</div>${body}`;
+        <a class="btn light" href="#/${m.type}">← Back to SLE ${m.type === 'import' ? 'Import' : 'Export'}</a></div>
+      <div class="subtabs no-print">${tabs.map(([k, l]) => `<a href="#/manifest/${m.id}/${k}" class="${k === tab ? 'active' : ''}">${l}</a>`).join('')}</div><div class="tab-body">${body}</div>`;
   }
 
   function manifestHouses(m) {
@@ -424,7 +393,7 @@
 
   function manifestDocs(m) {
     m.docs = m.docs || [];
-    return `<div class="card"><div class="dropzone" id="drop"><div style="font-size:30px">☁</div><b style="font-size:20px;color:var(--ink)">Drop files</b> to upload (or click)<br><small>Demo: files are only listed, not stored</small><input type="file" id="fileIn" multiple hidden></div>
+    return `<div class="card"><div class="dropzone" id="drop"><b style="font-size:26px;color:var(--ink)"><span style="color:var(--red)">▸</span> Drop files</b> <span style="font-size:18px">to upload</span> (or click)<div class="cloud">☁</div><br><small>Demo: files are only listed, not stored</small><input type="file" id="fileIn" multiple hidden></div>
       ${m.docs.length ? `<div style="margin-top:14px">${m.docs.map((d) => `<div class="list-row"><span class="pill">${esc(d.ext)}</span><span class="grow">${esc(d.name)}</span><span class="muted">${esc(d.size)}</span></div>`).join('')}</div>` : ''}</div>`;
   }
 
@@ -463,10 +432,72 @@
         { k: 'c', t: 'Consignee', v: (j) => j.consignee, wrap: true }, { k: 'd', t: 'Destination', v: (j) => j.destination }, { k: 's', t: 'Status', v: (j) => j.status, h: (j) => statusPill(j.status) }], sel.items);
     }
     const unbilled = list.find((c) => c.k === 'unbilled').items;
-    return `<div class="page-head"><div><h1>Billing checks</h1><div class="sub">Search 14/12/2026 – 20/12/2026 · fix red tiles before generating invoices</div></div>
-      <button class="btn primary" data-genall ${unbilled.length ? '' : 'disabled'}>Generate billing (${unbilled.length} trucks)</button></div>
-      <div class="checks">${list.map((c) => `<div class="check ${!c.ok && c.items.length ? 'bad' : ''}" data-check="${c.k}" style="${ui.check === c.k ? 'outline:2px solid var(--ink)' : ''}"><b>${c.items.length}</b><span>${c.t}</span></div>`).join('')}</div>
-      ${sel ? `<div class="card table-card" style="margin-top:16px"><div class="table-head"><h2>${sel.t}</h2></div>${detail}</div>` : '<p class="muted" style="margin-top:16px">Click a tile to see the records behind it.</p>'}`;
+    return `<div class="page-head"><div><h1>Billing Checks</h1><div class="sub">Fix red tiles before generating invoices. Click a tile to see the records.</div></div></div>
+      ${searchPanel()}
+      <div class="tabs"><button class="active">Status</button></div>
+      <div class="tab-body">
+        <div class="checks">${list.map((c) => `<div class="check ${!c.ok && c.items.length ? 'bad' : ''}" data-check="${c.k}" style="${ui.check === c.k ? 'outline:3px solid var(--ink);outline-offset:1px' : ''}"><span>${c.t}</span><b>${c.items.length}</b></div>`).join('')}</div>
+        <div class="refresh-line" style="justify-content:space-between;flex-wrap:wrap"><div class="refresh-line" style="margin:0"><button class="btn" data-refresh>REFRESH</button><span>Last refreshed by Demo user at ${ui.refreshed || '17/12/2026 10:15:03'} (CET)</span></div>
+          <button class="btn primary" data-genall ${unbilled.length ? '' : 'disabled'}>Generate Billing Instructions (${unbilled.length} trucks)</button></div>
+      </div>
+      ${sel ? `<div class="card table-card"><div class="table-head"><h2>${sel.t}</h2></div>${detail}</div>` : ''}`;
+  }
+
+  function searchPanel() {
+    return `<div class="panel"><div class="ph">Search</div><div class="pb"><div class="daterange">
+      <input class="input" type="date" value="${ui.from || '2026-11-01'}" data-from><input class="input" type="date" value="${ui.to || '2026-12-31'}" data-to>
+      <button class="btn" data-refresh>⛉ Search</button></div></div></div>`;
+  }
+
+  function viewDashboard() {
+    const tab = ui.dashTab || 'data';
+    const shippers = new Set(S.jobs.map((j) => j.shipper)), consignees = new Set(S.jobs.map((j) => j.consignee));
+    const modes = new Set(S.jobs.map((j) => (j.flight === 'Road' ? 'Road' : 'Air') + j.eta.slice(0, 7)));
+    const routes = new Set(S.jobs.map((j) => j.origin + '-' + j.destination));
+    let tiles = '';
+    if (tab === 'data') tiles = [['green', 'Shippers', shippers.size], ['green', 'Consignees', consignees.size], ['amber', 'Mode Per Month', modes.size], ['amber', 'Route Per Month', routes.size]]
+      .map(([c, t, v]) => `<div class="tile ${c}"><span>${t}</span><b>${v}</b></div>`).join('');
+    else if (tab === 'status') {
+      const by = {}; S.jobs.forEach((j) => { by[j.status] = (by[j.status] || 0) + 1; });
+      const ms = {}; S.manifests.forEach((m) => { ms['Truck ' + m.status] = (ms['Truck ' + m.status] || 0) + 1; });
+      tiles = Object.entries(by).concat(Object.entries(ms)).map(([t, v]) => `<div class="tile ${/Delivered|Fully/.test(t) ? 'green' : /transit|Partly/.test(t) ? 'amber' : 'blue'}"><span>${t}</span><b>${v}</b></div>`).join('');
+    } else {
+      const team = [['Import team', S.manifests.filter((m) => m.type === 'import').length + ' trucks'], ['Export team', S.manifests.filter((m) => m.type === 'export').length + ' trucks'], ['Warehouse', S.manifests.filter((m) => m.type === 'import' && m.status === 'Delivered').length + ' received'], ['Billing', S.invoices.length + ' invoices']];
+      tiles = team.map(([t, v]) => `<div class="tile"><span>${t}</span><b>${v}</b></div>`).join('');
+    }
+    return `<div class="page-head"><div><h1>Dashboard</h1></div></div>${searchPanel()}
+      <div class="tabs">${[['data', 'Shipment Data'], ['status', 'Statuses'], ['team', 'Team Overview']].map(([k, l]) => `<button data-dash="${k}" class="${k === tab ? 'active' : ''}">${l}</button>`).join('')}</div>
+      <div class="tab-body"><div class="tiles">${tiles}</div>
+        <div class="refresh-line"><button class="btn" data-refresh>REFRESH</button><span>Last refreshed by Demo user at ${ui.refreshed || '17/12/2026 10:15:03'} (CET)</span></div></div>`;
+  }
+
+  const TRACK_FIELDS = { id: 'Job', hbl: 'HBL', mbl: 'MBL', shipper: 'Shipper', consignee: 'Consignee', origin: 'Origin', destination: 'Destination', flight: 'Flight No', status: 'Status' };
+  function viewTracking() {
+    ui.track = ui.track || { rows: [{ f: 'consignee', v: '' }], logic: 'AND', days: 30, run: false };
+    const t = ui.track;
+    const rows = t.rows.map((r, i) => `<div style="display:grid;grid-template-columns:260px 1fr auto;gap:10px;margin-bottom:8px">
+      <select class="input" data-tf="${i}"><option value="">Fields</option>${Object.entries(TRACK_FIELDS).map(([k, l]) => `<option value="${k}" ${k === r.f ? 'selected' : ''}>${l}</option>`).join('')}</select>
+      <input class="input" data-tv="${i}" placeholder="type to select" value="${esc(r.v)}">
+      ${i === 0 ? '<button class="btn" data-tadd>✚ Add Item</button>' : `<button class="btn" data-tdel="${i}">✖</button>`}</div>`).join('');
+    let results = '';
+    if (t.run) {
+      const active = t.rows.filter((r) => r.f && r.v);
+      const match = (j) => { const tests = active.map((r) => String(j[r.f] || '').toLowerCase().includes(r.v.toLowerCase())); return !tests.length || (t.logic === 'AND' ? tests.every(Boolean) : tests.some(Boolean)); };
+      const list = S.jobs.filter(match);
+      const mOf = (j) => S.manifests.find((m) => m.lines.some((l) => l.jobId === j.id));
+      results = `<div class="card table-card"><div class="table-head"><h2>${list.length} shipments</h2><button class="btn" data-bulkms>✎ Bulk Milestone Update</button></div>${dataTable('track', [
+        { k: 'id', t: 'Job', v: (j) => j.id, h: (j) => `<b>${j.id}</b>` }, { k: 'type', t: 'Type', v: (j) => j.type }, { k: 'hbl', t: 'HBL', v: (j) => j.hbl }, { k: 'mbl', t: 'MBL', v: (j) => j.mbl },
+        { k: 'c', t: 'Consignee', v: (j) => j.consignee, wrap: true }, { k: 'r', t: 'Route', v: (j) => j.origin + ' → ' + (j.destination || '?') }, { k: 'eta', t: 'ETA', v: (j) => j.eta, h: (j) => fmtDate(j.eta) },
+        { k: 'm', t: 'Truck', v: (j) => (mOf(j) || {}).truck || '', h: (j) => { const m = mOf(j); return m ? `<a class="btn link" href="#/manifest/${m.id}/milestones">${m.truck} · ${m.id}</a>` : '<span class="muted">not planned</span>'; } },
+        { k: 'ms', t: 'Last milestone', v: (j) => { const m = mOf(j); return m ? m.milestones[m.milestones.length - 1].code : ''; } },
+        { k: 's', t: 'Status', v: (j) => j.status, h: (j) => statusPill(j.status) }], list)}</div>`;
+    }
+    return `<div class="panel" style="max-width:1400px;margin:18px auto"><div class="ph">Search Shipment <span>⌃</span></div><div class="pb">${rows}
+      <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:6px"><button class="btn" data-refresh>Refresh Cache</button><span style="flex:1"></span>
+        Logic <select class="input" data-tlogic><option ${t.logic === 'AND' ? 'selected' : ''}>AND</option><option ${t.logic === 'OR' ? 'selected' : ''}>OR</option></select>
+        <button class="btn" data-tsearch>🔍 Search</button><button class="btn light" data-treset>↺ Reset</button>
+        <input class="input" type="number" style="width:80px" data-tdays value="${t.days}"> Days</div>
+      <div class="info">Default searches are limited to shipments in the last ${t.days} days. If you want to go back further please change the Search Days field.</div></div></div>${results}`;
   }
 
   function viewInvoices() {
@@ -554,11 +585,22 @@
       case 'invoice': html = viewInvoice(parts[1]); break;
       case 'rates': html = viewRates(); break;
       case 'warehouse': html = viewWarehouse(); break;
+      case 'dashboard': html = viewDashboard(); break;
+      case 'tracking': html = viewTracking(); break;
       default: html = viewOverview();
     }
     app.innerHTML = html;
     const navKey = { manifest: 'manifests', invoice: 'invoices' }[r] || r;
     $$('.sidebar nav a').forEach((a) => a.classList.toggle('active', a.dataset.nav === navKey));
+    const activeLink = $(`.sidebar nav a[data-nav="${navKey}"]`);
+    const grp = activeLink && activeLink.closest('.group');
+    if (grp && !grp.classList.contains('open')) { $$('.sidebar .group').forEach((g) => g.classList.remove('open')); grp.classList.add('open'); }
+    const CR = { overview: ['Notifications'], checks: ['SCS Billing', 'Billing Checks'], invoices: ['SCS Billing', 'Invoices'], rates: ['SCS Billing', 'Rate Card'], dashboard: ['Shipment', 'Dashboard'], tracking: ['Shipment', 'Tracking'],
+      manifests: ['Trucking', 'Trucking Manifest'], import: ['Trucking', 'SLE Import'], export: ['Trucking', 'SLE Export'], warehouse: ['Warehouse', 'Inventory'] };
+    let crumbs = CR[navKey] ? CR[navKey].slice() : [];
+    if (r === 'manifest') { const m = manifest(parts[1]); crumbs = ['Trucking', m ? `<a href="#/${m.type}">SLE ${m.type === 'import' ? 'Import' : 'Export'}</a>` : '', 'Manifest Details']; }
+    if (r === 'invoice') crumbs = ['SCS Billing', '<a href="#/invoices">Invoices</a>', parts[1]];
+    $('#crumbs').innerHTML = '<a href="#/">⌂ Home</a>' + crumbs.map((c) => `<span class="sep">›</span>${c}`).join('');
     bindDocs();
   }
   function rerender(keepFocus) {
@@ -582,7 +624,7 @@
 
   // ---------- events ----------
   document.addEventListener('click', (e) => {
-    const t = e.target.closest('[data-sort],[data-page],[data-day],[data-truck],[data-allocate],[data-add],[data-remove],[data-savemf],[data-addms],[data-invoice],[data-check],[data-genall],[data-setinv],[data-recalc],[data-addline],[data-addrate],[data-delrate],[data-csv],[data-go],[data-ann],[data-href]');
+    const t = e.target.closest('[data-sort],[data-page],[data-day],[data-truck],[data-allocate],[data-add],[data-remove],[data-savemf],[data-addms],[data-invoice],[data-check],[data-genall],[data-setinv],[data-recalc],[data-addline],[data-addrate],[data-delrate],[data-csv],[data-go],[data-ann],[data-refresh],[data-dash],[data-tadd],[data-tdel],[data-tsearch],[data-treset],[data-bulkms],[data-href]');
     if (!t || t.closest('#modal')) return;
     const d = t.dataset;
     if (e.target.matches('input[type=checkbox]')) return;
@@ -601,7 +643,7 @@
       const type = d.allocate; const day = S.week[ui.day[type]];
       modal(`<h3>Allocate ${[...ui.sel].length} jobs to a truck</h3><p class="muted">${DAYS[ui.day[type]]} ${fmtDate(day)}</p>
         <div class="trucks">${S.trucks[type].map((tr) => `<div class="truck" data-pick="${tr}"><div class="code">🚚 ${tr}</div><div class="meta">${S.manifests.some((m) => m.type === type && m.truck === tr && m.date === day) ? 'has manifest' : 'empty'}</div></div>`).join('')}</div>
-        <div class="foot"><button class="btn" data-close>Cancel</button></div>`, (mo) => {
+        <div class="foot"><button class="btn light" data-close>Cancel</button></div>`, (mo) => {
         $$('[data-pick]', mo).forEach((el) => el.onclick = () => {
           const ids = [...ui.sel].filter((id) => job(id) && job(id).type === type);
           const m = openOrCreateManifest(type, el.dataset.pick, day, ids);
@@ -633,7 +675,7 @@
     else if (d.addline) {
       modal(`<h3>Manual invoice line</h3><div class="field"><label>Description</label><input class="input" id="mlD" style="width:100%" value="Waiting time"></div>
         <div class="form-grid" style="margin-top:10px"><div class="field"><label>Qty</label><input class="input" id="mlQ" type="number" value="1"></div><div class="field"><label>Rate €</label><input class="input" id="mlR" type="number" step="0.01" value="45"></div></div>
-        <div class="foot"><button class="btn" data-close>Cancel</button><button class="btn primary" id="mlOk">Add</button></div>`, (mo) => {
+        <div class="foot"><button class="btn light" data-close>Cancel</button><button class="btn primary" id="mlOk">Add</button></div>`, (mo) => {
         $('#mlOk', mo).onclick = () => {
           const i = S.invoices.find((x) => x.id === d.addline); const q = +$('#mlQ').value, r = +$('#mlR').value;
           i.lines.push({ type: 'manual', description: $('#mlD').value, qty: q, unit: r, total: Math.round(q * r * 100) / 100 });
@@ -649,6 +691,25 @@
       const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\ufeff' + csv], { type: 'text/csv' })); a.download = 'invoices.csv'; a.click();
     }
     else if (d.go) location.hash = d.go;
+    else if (d.refresh !== undefined) { const n = new Date(); ui.refreshed = `17/12/2026 ${n.toTimeString().slice(0, 8)}`; render(); toast('Refreshed'); }
+    else if (d.dash) { ui.dashTab = d.dash; render(); }
+    else if (d.tadd !== undefined) { ui.track.rows.push({ f: '', v: '' }); render(); }
+    else if (d.tdel) { ui.track.rows.splice(+d.tdel, 1); render(); }
+    else if (d.tsearch !== undefined) { ui.track.run = true; ui.page.track = 1; render(); }
+    else if (d.treset !== undefined) { ui.track = null; render(); }
+    else if (d.bulkms !== undefined) {
+      const codes = ['TRUCK ORDERED', 'ARRIVED AT PICKUP', 'PICKED UP', 'ARRIVED AT DELIVERY', 'DELIVERED', 'POD RECEIVED'];
+      modal(`<h3>Bulk milestone update</h3><p class="muted">Adds the milestone to every truck that carries a shipment from the search result.</p><div class="field"><label>Milestone</label><select class="input" id="bmC">${codes.map((c) => `<option>${c}</option>`).join('')}</select></div>
+        <div class="foot"><button class="btn light" data-close>Cancel</button><button class="btn primary" id="bmOk">Update</button></div>`, (mo) => {
+        $('#bmOk', mo).onclick = () => {
+          const t = ui.track; const active = t.rows.filter((r) => r.f && r.v);
+          const ids = new Set(S.jobs.filter((j) => { const tests = active.map((r) => String(j[r.f] || '').toLowerCase().includes(r.v.toLowerCase())); return !tests.length || (t.logic === 'AND' ? tests.every(Boolean) : tests.some(Boolean)); }).map((j) => j.id));
+          const ms = S.manifests.filter((m) => m.lines.some((l) => ids.has(l.jobId)));
+          ms.forEach((m) => m.milestones.push({ code: $('#bmC').value, at: m.date + 'T' + new Date().toTimeString().slice(0, 5) }));
+          save(); closeModal(); render(); toast(`Milestone added to ${ms.length} trucks`);
+        };
+      });
+    }
     else if (d.ann) { const a = window.ANNOUNCEMENTS.find((x) => x.title === d.ann); modal(`<span class="pill">${esc(a.cat)}</span><h3 style="margin-top:10px">${esc(a.title)}</h3><p class="muted">${esc(a.by)} · ${fmtDate(a.on)} ${a.on.slice(11, 16)}</p><p>${esc(a.body)}</p><div class="foot"><button class="btn primary" data-close>Close</button></div>`); }
     else if (d.href && !e.target.closest('a,button,input,select')) location.hash = d.href;
   });
@@ -656,11 +717,15 @@
   document.addEventListener('input', (e) => {
     const d = e.target.dataset;
     if (d.search !== undefined) { ui.search[d.search] = e.target.value; ui.page[d.search] = 1; rerender(true); }
+    else if (d.tv !== undefined) { ui.track.rows[+d.tv].v = e.target.value; }
   });
   document.addEventListener('change', (e) => {
     const d = e.target.dataset;
     if (d.sel !== undefined) { e.target.checked ? ui.sel.add(d.sel) : ui.sel.delete(d.sel); render(); }
     else if (d.selall !== undefined) { $$('[data-sel]').forEach((c) => { if (!c.disabled) (e.target.checked ? ui.sel.add(c.dataset.sel) : ui.sel.delete(c.dataset.sel)); }); render(); }
+    else if (d.tf !== undefined) { ui.track.rows[+d.tf].f = e.target.value; }
+    else if (d.tlogic !== undefined) { ui.track.logic = e.target.value; }
+    else if (d.tdays !== undefined) { ui.track.days = +e.target.value || 30; render(); }
     else if (d.onlyday !== undefined) { ui.onlyDay[d.onlyday] = e.target.checked; ui.page['plan-' + d.onlyday] = 1; render(); }
     else if (d.status) { const m = manifest(d.status); m.status = e.target.value; m.milestones.push({ code: m.status.toUpperCase(), at: m.date + 'T' + new Date().toTimeString().slice(0, 5) }); save(); render(); toast('Status: ' + m.status); }
     else if (d.line) {
@@ -672,6 +737,8 @@
     else if (d.rate) { const [id, f] = d.rate.split(':'); const r = S.rates.find((x) => x.id === id); r[f] = ['amount', 'min'].includes(f) ? +e.target.value : e.target.value; save(); toast('Rate saved'); }
   });
 
+  $$('.sidebar .group > .top').forEach((b) => b.onclick = () => { document.body.classList.remove('mini'); b.parentElement.classList.toggle('open'); });
+  $('#collapse').onclick = () => document.body.classList.toggle('mini');
   $('#resetDemo').onclick = () => { if (confirm('Restore the original demo data?')) { S = Store.reset(); ui.sel.clear(); render(); toast('Demo data restored'); } };
   window.addEventListener('hashchange', () => { window.scrollTo(0, 0); render(); });
   render();

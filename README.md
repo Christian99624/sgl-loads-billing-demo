@@ -13,7 +13,8 @@ python3 -m http.server 8000   # then open http://localhost:8000
 ## What is in the demo
 | Section | What it does |
 |---|---|
-| Overview | Dashboard: jobs waiting, trucks today, unbilled manifests, invoices, inventory |
+| Notifications | Home: processed counters, announcements board, today summary |
+| Shipment → Dashboard / Tracking | Shipment data tiles, statuses, team overview; field-based shipment search with AND/OR and bulk milestone update |
 | SLE Import / SLE Export | Week tabs (Mon–Sun), truck slots (EX1…NHR / EXP1…3), available jobs table with search, sort, paging. Select jobs → "Allocate to truck" or click a truck |
 | Manifest | Houses / allocation (edit pcs, kg, cube, pallets per house, partial allocation), addresses & truck, print manifest, print CMR, documents upload, milestones, billing preview |
 | Billing checks | Data-quality tiles (missing MBL, duplicate house, invalid destination, unbilled, manual billing…) and "Generate billing" for all delivered trucks |
