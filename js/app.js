@@ -531,7 +531,8 @@
     const pos = (l, tp, w, extra = '') => `style="left:${(l / 794 * 100).toFixed(2)}%;top:${(tp / 1123 * 100).toFixed(2)}%;width:${(w / 794 * 100).toFixed(2)}%;${extra}"`;
     const one = (a) => a ? `${esc(a.address)} ${esc(a.post)} ${esc(a.city)}` : '';
     const loose = Math.max(0, m.lines.length - t.pallets);
-    const MAXR = 9, shown = m.lines.slice(0, m.lines.length > MAXR ? MAXR - 1 : MAXR), more = m.lines.length - shown.length;
+    // Dims rows parsed from "N @ L x W x H cms" on each house (max 8 rows fit in the box).
+    const dims = m.lines.map((l) => (l.dims || '').match(/(\d+)\s*@\s*(\d+)\s*x\s*(\d+)\s*x\s*(\d+)/)).filter(Boolean).map((x) => x.slice(1, 5)).slice(0, 8);
     return `<div class="print-bar no-print"><span>CMR A4<small>Form background is for preview only. Only the text is printed, onto your pre-printed CMR.</small></span><button class="btn primary big-print" onclick="window.print()">🖨 Print CMR</button><button class="btn big-print ghost" onclick="window.print()" title="In the print dialog choose Save as PDF">⬇ Save as PDF</button><a class="btn big-print ghost" href="#/manifest/${m.id}/print">🖨 Print Manifest</a></div><div class="page-a4 print-cmr"><img src="assets/cmr-blank.jpg" alt="" class="cmr-bg">
       <a class="no-print print-ico" style="position:absolute;right:1%;top:0.5%" onclick="window.print()" title="Print">🖨 Print</a>
       <div class="f big" ${pos(560, 8, 60)}>XXXX</div>
@@ -542,12 +543,13 @@
       <div class="f" ${pos(90, 382, 330)}>As Per Attached Manifest <b>Documents</b><br><b>Customs Ref:</b> As Per Attached Manifest</div>
       <div class="f" ${pos(435, 152, 330)}><b>${esc(m.haulier)}</b>${m.vehicle ? '<br>' + esc(m.vehicle) : ''}<br>${esc(vtype(m.vehicleType).name)}</div>
       <div class="f" ${pos(435, 255, 330)}>HIC REF: ${m.id}</div>
-      <div class="f" ${pos(90, 450, 680)}><table class="cmr-goods"><tr><th>JOB</th><th>MBL</th><th>HBL</th><th class="r">PCS</th><th class="r">WGT</th><th class="r">CUBE</th><th>STATUS</th></tr>
-        ${shown.map((l) => { const j = job(l.jobId); return `<tr><td>${j.id}</td><td>${esc(j.mbl)}</td><td>${esc(j.hbl)}</td><td class="r">${l.pcs}</td><td class="r">${n1(l.wgt)}</td><td class="r">${(+l.cube || 0).toFixed(2)}</td><td>${esc(l.customsStatus || '')}</td></tr>`; }).join('')}
-        ${more ? `<tr><td colspan="7">+ ${more} more house(s) – as per attached manifest</td></tr>` : ''}
-        <tr class="tot"><td colspan="3"><b>Total ${m.lines.length} house(s)</b></td><td class="r"><b>${t.pcs}</b></td><td class="r"><b>${n1(t.wgt)} Kgs</b></td><td class="r"><b>${t.cube.toFixed(2)} cbm</b></td><td></td></tr></table>
-        <div style="margin-top:6px">Delivery Ref: ${esc((m.refs || {}).ops || '')} &nbsp;&nbsp; <b>Dims:</b> as per attached manifest</div>
-        <div style="text-align:center;margin:4px 0">Total of ${t.pcs} cartons Packed onto ${t.pallets} Pallets &amp; ${loose} Loose</div></div>
+      <div class="f" ${pos(74, 445, 280)}><table class="cmr-goods"><tr><td style="width:70px">MAWB:</td><td>As Per Attached Manifest</td></tr><tr><td>HAWB:</td><td>As Per Attached Manifest</td></tr></table>Delivery Ref: ${esc((m.refs || {}).ops || '')}</div>
+      <div class="f" ${pos(375, 445, 90)}>${t.pcs} Pcs</div>
+      <div class="f" ${pos(510, 445, 100)}>${n1(t.wgt)} Kgs.</div>
+      <div class="f" ${pos(612, 445, 80)}>${t.cube.toFixed(2)} cbm</div>
+      <div class="f" ${pos(72, 512, 630)}><b>Dims:</b><table class="cmr-dims"><tr><th style="width:95px">Pcs</th><th style="width:195px">Length</th><th style="width:170px">Width</th><th>Height</th></tr>
+        ${dims.map((d) => `<tr><td>${d[0]}</td><td>${d[1]}</td><td>${d[2]}</td><td>${d[3]}</td></tr>`).join('')}</table>
+        <div style="text-align:center;margin:4px 0 8px">Total of ${t.pcs} cartons Packed onto ${t.pallets} Pallets &amp; ${loose} Loose</div>Total: ${t.pcs} PCS</div>
       <div class="f big" ${pos(90, 893, 20)}>X</div>
       <div class="f" ${pos(250, 938, 170)}>${new Date(m.pickupTime).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}</div>
       <div class="f small" ${pos(88, 980, 220)}><b>${esc(pickup.name)}</b><br>${esc(pickup.address)}<br><br>Demo user</div>

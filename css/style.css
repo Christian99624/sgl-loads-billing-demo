@@ -274,6 +274,9 @@ td.y .cell:focus { background: #fff; border-color: #e5c84f; }
 .print-cmr .f.small { font-size: 10.5px; }
 .cmr-goods { width: 100%; border-collapse: collapse; }
 .cmr-goods td, .cmr-goods th { border: 0 !important; padding: 1px 4px; font-size: 11.5px; background: transparent !important; white-space: nowrap; text-align: left; color: #111; }
+.cmr-dims { border-collapse: collapse; margin-top: 2px; }
+.cmr-dims th, .cmr-dims td { border: 0 !important; background: transparent !important; padding: 1px 4px; font-size: 12.5px; text-align: left; color: #111; }
+.cmr-dims th { font-weight: 700; }
 .cmr-goods th { font-weight: 700; border-bottom: 1px solid #999 !important; }
 .cmr-goods .r { text-align: right; }
 .cmr-goods tr.tot td { border-top: 1px solid #999 !important; }
