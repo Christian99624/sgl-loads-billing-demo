@@ -14,6 +14,7 @@ button, input, select, textarea { font: inherit; }
 /* Top bar */
 .topbar { height: 48px; background: var(--top); display: flex; align-items: center; gap: 18px; padding: 0 16px; position: sticky; top: 0; z-index: 20; border-bottom: 1px solid #d6d8dc; }
 .brand { display: flex; align-items: center; gap: 8px; width: 214px; }
+.brand img { height: 28px; }
 .brand img { height: 26px; }
 .brand span { font-size: 18px; color: #6b6d72; font-weight: 500; }
 .crumbs { flex: 1; color: #6b6d72; font-size: 13px; }
@@ -152,7 +153,7 @@ tbody tr:nth-child(even) td { background: #fafbfc; }
 tbody tr:hover td { background: #f2f7fc; }
 td.wrap { white-space: normal; min-width: 180px; }
 tr.selected td { background: #fff4f5 !important; }
-td input.cell { width: 80px; border: 1px solid #ecd98a; background: #fff8d6; border-radius: 3px; padding: 4px 6px; text-align: right; }
+td .cell { width: 80px; border: 1px solid #ecd98a; background: #fff8d6; border-radius: 3px; padding: 4px 6px; text-align: right; }
 .table-scroll { overflow-x: auto; }
 .pager { display: flex; justify-content: space-between; align-items: center; padding: 10px 14px; border-top: 1px solid var(--line); color: #555; background: #f6f7f9; }
 .pager .btns { display: flex; }

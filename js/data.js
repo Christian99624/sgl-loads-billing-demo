@@ -38,6 +38,33 @@
     { id: 'NLKLM', name: 'KLM Cargo Freight Building 5', address: 'Pelikaanweg 3', city: 'Schiphol', post: '1118 DS', country: 'NL' },
   ];
 
+  const MANIFEST_TYPES = ['CustomerCollection', 'PortDelivery', 'PortCollection', 'CustomerDelivery', 'SonyPencoedPickup', 'SonyPencoedDelivery', 'HICUK_HICNL'];
+  const VEHICLE_TYPES = [
+    { id: 'VAN', name: 'Van (3.5t)', maxKg: 1200, cost: 95 },
+    { id: 'BOX', name: 'Box truck (7.5t)', maxKg: 3500, cost: 145 },
+    { id: 'RIGID', name: 'Rigid (18t)', maxKg: 9000, cost: 210 },
+    { id: 'TRAILER', name: 'Trailer (40ft)', maxKg: 24000, cost: 320 },
+  ];
+  // Address book: parties with one or more addresses (pickup / delivery choices).
+  const PARTIES = [
+    { id: 'NLHICAMS', name: 'NLHICAMS - HORIZON INTERNATIONAL CARGO B.V.', addresses: [
+      { id: 'A1', name: 'Schiphol Express C/O Horizon International Cargo', address: 'Prestickweg 50', city: 'Schiphol', post: '1118 LB', country: 'NL' },
+      { id: 'A2', name: 'Horizon International Cargo - Warehouse 2', address: 'Anchoragelaan 40', city: 'Schiphol', post: '1118 LD', country: 'NL' }] },
+    { id: 'NLSWISS', name: 'SWISSPORT CARGO SERVICES', addresses: [{ id: 'A3', name: 'Swissport Cargo Services', address: 'Pelikaanweg 1', city: 'Schiphol', post: '1118 DS', country: 'NL' }] },
+    { id: 'NLKLM', name: 'KLM CARGO', addresses: [{ id: 'A4', name: 'KLM Cargo Freight Building 5', address: 'Pelikaanweg 3', city: 'Schiphol', post: '1118 DS', country: 'NL' }] },
+    { id: 'SGLAMS', name: 'SGL WAREHOUSE AMSTERDAM', addresses: [{ id: 'A5', name: 'SGL Warehouse Amsterdam', address: 'Fokkerweg 300', city: 'Oude Meer', post: '1438 AN', country: 'NL' }] },
+    { id: 'SONY', name: 'SONY EUROPE B.V.', addresses: [
+      { id: 'A6', name: 'Sony Europe B.V. - DC Tilburg', address: 'Hesperenweg 2', city: 'Tilburg', post: '5048 CH', country: 'NL' },
+      { id: 'A7', name: 'Sony Europe B.V. - Schiphol office', address: 'Taurusavenue 16', city: 'Hoofddorp', post: '2132 LS', country: 'NL' }] },
+    { id: 'SONYUK', name: 'SONY UK TEC - PENCOED', addresses: [{ id: 'A8', name: 'Sony UK Technology Centre', address: 'Pencoed Technology Park', city: 'Pencoed', post: 'CF35 5HZ', country: 'GB' }] },
+    { id: 'MURATA', name: 'MURATA ELECTRONICS EUROPE B.V.', addresses: [{ id: 'A9', name: 'Murata Electronics Europe B.V.', address: 'Daalmeerpad 25', city: 'Hoofddorp', post: '2131 HL', country: 'NL' }] },
+    { id: 'ARVATO', name: 'ARVATO BENELUX B.V.', addresses: [{ id: 'A10', name: 'Arvato SCM Solutions', address: 'Kraaivenstraat 21', city: 'Heijen', post: '6598 BA', country: 'NL' }] },
+    { id: 'TNT', name: 'TNT EXPRESS NEDERLAND BV (NLTNT026)', addresses: [{ id: 'A11', name: 'TNT Express Hub', address: 'Hoeksteen 1', city: 'Hoofddorp', post: '2132 MS', country: 'NL' }] },
+    { id: 'UPS', name: 'UPS SCS (NEDERLAND) BV (USB031)', addresses: [{ id: 'A12', name: 'UPS SCS Roermond', address: 'Mijnheerkensweg 33', city: 'Roermond', post: '6041 TA', country: 'NL' }] },
+  ];
+  const HAULIERS2 = ['JAN DE RIJK B.V.', 'KOOPMAN LOGISTICS', 'VAN DER HELM', 'SGL OWN FLEET', 'FedEx Express', 'UPS - United Parcel Service Nederland'];
+  const CARRIERS = ['KLM Cargo', 'Cargolux', 'Emirates SkyCargo', 'DSV Road', 'DHL Freight'];
+
   // Week of 14-20 Dec 2026 (Mon-Sun)
   const WEEK = ['2026-12-14', '2026-12-15', '2026-12-16', '2026-12-17', '2026-12-18', '2026-12-19', '2026-12-20'];
 
@@ -101,21 +128,28 @@
     const manifests = [];
     let mNo = 4120;
     function addManifest(type, truck, date, jobIds, status) {
+      const imp = type === 'import';
       const m = {
         id: 'CD' + pad(++mNo, 8), type, truck, date, status,
-        pickup: type === 'import' ? PICKUPS[0].id : '', haulier: pick(HAULIERS),
+        manifestType: imp ? pick(['PortCollection', 'CustomerDelivery']) : pick(['CustomerCollection', 'PortDelivery', 'SonyPencoedDelivery']),
+        pickupParty: imp ? 'NLHICAMS' : 'SGLAMS', pickupAddr: imp ? 'A1' : 'A5',
+        deliverParty: imp ? 'SGLAMS' : pick(['TNT', 'UPS', 'SONYUK']), deliverAddr: '',
+        pickup: imp ? PICKUPS[0].id : '', haulier: pick(HAULIERS2), vehicleType: pick(['BOX', 'RIGID', 'VAN']),
         pickupTime: date + 'T07:00', deliveryTime: date + 'T10:30',
         driver: pick(['P. de Vries', 'M. Jansen', 'K. Bakker', '']), vehicle: pick(['72-BLK-3', 'VX-881-N', '']),
-        notes: '', lines: [], milestones: [{ code: 'CREATED', at: date + 'T06:15' }], invoiceId: null,
+        pickupBy: '', deliveredBy: '', refs: { acc: '', ops: '', confirmed: false },
+        notes: '', lines: [], milestones: [{ code: 'CREATED', at: date + 'T06:15' }], invoiceId: null, pod: null, docs: [],
       };
+      m.deliverAddr = PARTIES.find((x) => x.id === m.deliverParty).addresses[0].id;
       jobIds.forEach((jid) => {
         const j = jobs.find((x) => x.id === jid);
-        m.lines.push({ jobId: jid, pcs: j.pcs, wgt: j.wgt, cube: j.cube, pallets: int(0, 3) });
+        m.lines.push({ jobId: jid, pcs: j.pcs, wgt: j.wgt, cube: j.cube, pallets: int(0, 3), customsRef: rnd() > 0.5 ? 'MRN26NL' + pad(int(100000, 999999), 6) : '', customsStatus: pick(['T1', 'Cleared', '']), isDG: false, security: rnd() > 0.3 ? 'SPX' : '' });
         j.allocated = { pcs: j.pcs, wgt: j.wgt, cube: j.cube };
         j.status = 'Allocated';
       });
       if (status !== 'Planned') m.milestones.push({ code: 'PICKED UP', at: date + 'T07:10' });
-      if (status === 'Delivered') m.milestones.push({ code: 'DELIVERED', at: date + 'T10:20' });
+      if (status !== 'Planned') m.pickupBy = m.driver || 'Driver';
+      if (status === 'Delivered') { m.milestones.push({ code: 'DELIVERED', at: date + 'T10:20' }); m.deliveredBy = 'Warehouse'; }
       manifests.push(m);
       return m;
     }
@@ -128,12 +162,17 @@
     addManifest('export', 'EXP1', WEEK[2], exp.slice(0, 3).map((j) => j.id), 'Delivered');
     addManifest('export', 'EXP2', WEEK[3], exp.slice(3, 5).map((j) => j.id), 'Planned');
 
+    // POD for the first delivered truck
+    manifests[0].pod = { signedBy: 'R. Visser', at: manifests[0].date + 'T10:22', file: 'POD_' + manifests[0].id + '.pdf' };
+    // Export bookings (SLE Shipping)
+    exp.forEach((j, i) => { j.booking = i % 3 === 2 ? null : { carrier: pick(CARRIERS), ref: 'BK' + pad(int(100000, 999999), 6), etd: WEEK[int(2, 6)], status: pick(['Booked', 'Booked', 'Loaded', 'Departed']) }; });
+
     // Simulate a few data-quality issues for the billing check board.
     imp[20].mbl = ''; imp[21].hbl = imp[22].hbl; exp[10].destination = '';
 
     return {
-      version: 3, jobs, manifests, rates: RATES.map((r) => ({ ...r })), invoices: [],
-      customers: CUSTOMERS, pickups: PICKUPS, hauliers: HAULIERS,
+      version: 4, jobs, manifests, rates: RATES.map((r) => ({ ...r })), invoices: [],
+      customers: CUSTOMERS, pickups: PICKUPS, hauliers: HAULIERS2, parties: PARTIES, manifestTypes: MANIFEST_TYPES, vehicleTypes: VEHICLE_TYPES, carriers: CARRIERS,
       trucks: { import: IMPORT_TRUCKS, export: EXPORT_TRUCKS }, week: WEEK,
       nextInvoice: 1,
     };
@@ -144,7 +183,7 @@
     load() {
       try {
         const s = JSON.parse(localStorage.getItem(KEY));
-        if (s && s.version === 3) return s;
+        if (s && s.version === 4) return s;
       } catch (e) { /* ignore */ }
       const s = build(); this.save(s); return s;
     },

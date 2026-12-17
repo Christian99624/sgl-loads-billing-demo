@@ -21,11 +21,22 @@ and the fields that will later come from TMFF.
 | status | Fully Available / Partly Allocated / Allocated | calculated |
 
 ### Manifest (truck run) — created in this app
-id (CD00004121), type, truck (EX2…), date, status (Planned / In transit / Delivered), pickup address id,
-haulier, pickupTime, deliveryTime, driver, vehicle, notes, milestones[{code, at}], docs[].
+id (CD00004121), type (import/export), manifestType (PortCollection, CustomerDelivery, CustomerCollection, PortDelivery,
+SonyPencoedPickup, SonyPencoedDelivery, HICUK_HICNL), truck (EX2…), date, status (Planned / In transit / Delivered),
+pickupParty + pickupAddr, deliverParty + deliverAddr (address book), haulier, vehicleType, pickupTime, deliveryTime,
+driver, vehicle, pickupBy, deliveredBy, refs {acc, ops, confirmed}, notes, milestones[{code, at}], docs[], pod {signedBy, at, file}.
+
+### Party / Address (address book)
+Party id + name, addresses[{id, name, address, city, post, country}].
+
+### VehicleType
+id, name, maxKg, cost (EUR per run, used for Cost/Sale).
+
+### Booking (export job, SLE Shipping)
+carrier, ref, etd, status (Not booked / Booked / Loaded / Departed).
 
 ### ManifestLine
-jobId, pcs, wgt, cube, pallets — allows partial allocation of a job over several trucks.
+jobId, pcs, wgt, cube, pallets, customsRef, customsStatus, isDG, security — allows partial allocation of a job over several trucks.
 
 ### Rate — maintained by billing team
 customerId, type (`per_shipment` | `per_truck` | `per_kg` | `fixed`), description, amount (EUR), min (EUR).
