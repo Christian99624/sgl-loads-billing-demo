@@ -495,9 +495,10 @@
     const { pickup, deliver } = manifestParties(m);
     const t = mTotals(m);
     const showRef = ui.showRef !== false, showDim = ui.showDim !== false;
-    const items = m.lines.map((l) => { const j = job(l.jobId); return `<tr><td>${esc(j.hbl)}</td><td>${esc(j.mbl)}</td><td>${j.id}</td><td class="c">${esc(l.customsStatus || '')}</td><td>${esc(l.customsRef || '')}</td><td class="r">${l.pallets || 0}</td><td class="r">${l.slac != null ? l.slac : l.pcs}</td><td class="r">${n1(l.wgt)}</td></tr>
-      ${showDim ? `<tr class="dims"><td colspan="8"><strong>Dims:</strong> ${esc(l.dims || '')}</td></tr>` : ''}
-      ${showRef ? `<tr class="dimsref"><td colspan="4"><strong>References:</strong> ${esc(l.refText || '')}</td><td colspan="4"><strong>Goods:</strong> ${esc(l.goods || '')}</td></tr>` : ''}`; }).join('');
+    // Column order requested by owner: JOB, MBL, HBL, PCS, WGT, CUBE, Status (+ Customs Ref, PLT, SLAC).
+    const items = m.lines.map((l) => { const j = job(l.jobId); return `<tr><td>${j.id}</td><td>${esc(j.mbl)}</td><td>${esc(j.hbl)}</td><td class="r">${l.pcs}</td><td class="r">${n1(l.wgt)}</td><td class="r">${(+l.cube || 0).toFixed(2)}</td><td class="c">${esc(l.customsStatus || '')}</td><td>${esc(l.customsRef || '')}</td><td class="r">${l.pallets || 0}</td><td class="r">${l.slac != null ? l.slac : l.pcs}</td></tr>
+      ${showDim ? `<tr class="dims"><td colspan="10"><strong>Dims:</strong> ${esc(l.dims || '')}</td></tr>` : ''}
+      ${showRef ? `<tr class="dimsref"><td colspan="5"><strong>References:</strong> ${esc(l.refText || '')}</td><td colspan="5"><strong>Goods:</strong> ${esc(l.goods || '')}</td></tr>` : ''}`; }).join('');
     const slac = m.lines.reduce((a, l) => a + (+(l.slac != null ? l.slac : l.pcs) || 0), 0);
     const line = (label, w = 1) => `<div class="sl" style="flex:${w}"><span>${label}</span><i></i></div>`;
     return `<div class="print-bar no-print"><span>Manifest A4</span><button class="btn primary big-print" onclick="window.print()">🖨 Print Manifest</button><button class="btn big-print ghost" onclick="window.print()" title="In the print dialog choose Save as PDF">⬇ Save as PDF</button><a class="btn big-print ghost" href="#/manifest/${m.id}/cmr">🖨 Print CMR</a></div><div class="page-a4 print-manifest">
@@ -508,8 +509,8 @@
         <td style="width:30%"><b>Pickup on:</b> ${fmtDate(m.pickupTime)}<br><br><b>Deliver on:</b> ${fmtDate(m.deliveryTime)}<br><br><b>Acc Ref:</b> ${esc((m.refs || {}).acc || '')}<br><b>Ops Ref:</b> ${esc((m.refs || {}).ops || '')}</td></tr></table>
       <p><b>Trucking:</b> ${esc(m.haulier)}</p><p><b>Notes:</b><br>${esc(m.notes || '')}</p>
       <div class="det-head"><b>Details</b><span class="no-print"><label><input type="checkbox" data-showref ${showRef ? 'checked' : ''}> Show Reference</label> <label><input type="checkbox" data-showdim ${showDim ? 'checked' : ''}> Show Dimensions</label></span></div>
-      <table class="print_item_list"><thead><tr><th style="width:100px">HBL</th><th style="width:150px">MBL</th><th class="c" style="width:70px">JOB</th><th class="c">Status</th><th style="width:150px">Customs Ref</th><th class="c" style="width:40px">PLT</th><th class="c" style="width:50px">SLAC</th><th class="c" style="width:60px">WGT</th></tr></thead>
-        <tbody>${items}<tr><td colspan="2"><b>TOTAL NO OF PACKAGE</b></td><td colspan="6" class="r"><b>${slac} SKID &nbsp;&nbsp;${t.pallets} PLT</b>&nbsp;&nbsp;<b>${n1(t.wgt)} KG</b></td></tr></tbody></table>
+      <table class="print_item_list"><thead><tr><th style="width:70px">JOB</th><th style="width:110px">MBL</th><th style="width:110px">HBL</th><th class="r" style="width:40px">PCS</th><th class="r" style="width:60px">WGT</th><th class="r" style="width:50px">CUBE</th><th class="c" style="width:55px">Status</th><th>Customs Ref</th><th class="r" style="width:34px">PLT</th><th class="r" style="width:40px">SLAC</th></tr></thead>
+        <tbody>${items}<tr><td colspan="3"><b>TOTAL NO OF PACKAGE</b></td><td class="r"><b>${t.pcs}</b></td><td class="r"><b>${n1(t.wgt)}</b></td><td class="r"><b>${t.cube.toFixed(2)}</b></td><td colspan="4" class="r"><b>${slac} SKID &nbsp;&nbsp;${t.pallets} PLT</b></td></tr></tbody></table>
       <div class="sign-box"><b>Pickup Driver</b>
         <div class="sr">${line('Print Name:')}${line('Trailer Number:')}${line('Seal Number:')}</div>
         <div class="sr">${line('Total PCS:')}${line('Date:')}${line('Time In:')}${line('Time Out:')}</div><hr>
@@ -524,6 +525,7 @@
     const pos = (l, tp, w, extra = '') => `style="left:${(l / 794 * 100).toFixed(2)}%;top:${(tp / 1123 * 100).toFixed(2)}%;width:${(w / 794 * 100).toFixed(2)}%;${extra}"`;
     const one = (a) => a ? `${esc(a.address)} ${esc(a.post)} ${esc(a.city)}` : '';
     const loose = Math.max(0, m.lines.length - t.pallets);
+    const MAXR = 9, shown = m.lines.slice(0, m.lines.length > MAXR ? MAXR - 1 : MAXR), more = m.lines.length - shown.length;
     return `<div class="print-bar no-print"><span>CMR A4<small>Form background is for preview only. Only the text is printed, onto your pre-printed CMR.</small></span><button class="btn primary big-print" onclick="window.print()">🖨 Print CMR</button><button class="btn big-print ghost" onclick="window.print()" title="In the print dialog choose Save as PDF">⬇ Save as PDF</button><a class="btn big-print ghost" href="#/manifest/${m.id}/print">🖨 Print Manifest</a></div><div class="page-a4 print-cmr"><img src="assets/cmr-blank.jpg" alt="" class="cmr-bg">
       <a class="no-print print-ico" style="position:absolute;right:1%;top:0.5%" onclick="window.print()" title="Print">🖨 Print</a>
       <div class="f big" ${pos(560, 8, 60)}>XXXX</div>
@@ -534,9 +536,12 @@
       <div class="f" ${pos(90, 382, 330)}>As Per Attached Manifest <b>Documents</b><br><b>Customs Ref:</b> As Per Attached Manifest</div>
       <div class="f" ${pos(435, 152, 330)}><b>${esc(m.haulier)}</b>${m.vehicle ? '<br>' + esc(m.vehicle) : ''}<br>${esc(vtype(m.vehicleType).name)}</div>
       <div class="f" ${pos(435, 255, 330)}>HIC REF: ${m.id}</div>
-      <div class="f" ${pos(90, 450, 680)}><table class="cmr-goods"><tr><td style="width:75px">MAWB:</td><td>As Per Attached Manifest</td><td style="width:70px">${t.pcs} Pcs</td><td style="width:90px">${n1(t.wgt)} Kgs.</td><td style="width:70px">${t.cube.toFixed(2)} cbm</td></tr>
-        <tr><td>HAWB:</td><td>As Per Attached Manifest</td><td></td><td></td><td></td></tr><tr><td>Delivery Ref:</td><td>${esc((m.refs || {}).ops || '')}</td><td></td><td></td><td></td></tr></table>
-        <br><b>Dims:</b><div style="text-align:center;margin:10px 0">Total of ${t.pcs} cartons Packed onto ${t.pallets} Pallets &amp; ${loose} Loose</div>Total: ${t.pcs} PCS</div>
+      <div class="f" ${pos(90, 450, 680)}><table class="cmr-goods"><tr><th>JOB</th><th>MBL</th><th>HBL</th><th class="r">PCS</th><th class="r">WGT</th><th class="r">CUBE</th><th>STATUS</th></tr>
+        ${shown.map((l) => { const j = job(l.jobId); return `<tr><td>${j.id}</td><td>${esc(j.mbl)}</td><td>${esc(j.hbl)}</td><td class="r">${l.pcs}</td><td class="r">${n1(l.wgt)}</td><td class="r">${(+l.cube || 0).toFixed(2)}</td><td>${esc(l.customsStatus || '')}</td></tr>`; }).join('')}
+        ${more ? `<tr><td colspan="7">+ ${more} more house(s) – as per attached manifest</td></tr>` : ''}
+        <tr class="tot"><td colspan="3"><b>Total ${m.lines.length} house(s)</b></td><td class="r"><b>${t.pcs}</b></td><td class="r"><b>${n1(t.wgt)} Kgs</b></td><td class="r"><b>${t.cube.toFixed(2)} cbm</b></td><td></td></tr></table>
+        <div style="margin-top:6px">Delivery Ref: ${esc((m.refs || {}).ops || '')} &nbsp;&nbsp; <b>Dims:</b> as per attached manifest</div>
+        <div style="text-align:center;margin:4px 0">Total of ${t.pcs} cartons Packed onto ${t.pallets} Pallets &amp; ${loose} Loose</div></div>
       <div class="f big" ${pos(90, 893, 20)}>X</div>
       <div class="f" ${pos(250, 938, 170)}>${new Date(m.pickupTime).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}</div>
       <div class="f small" ${pos(88, 980, 220)}><b>${esc(pickup.name)}</b><br>${esc(pickup.address)}<br><br>Demo user</div>
