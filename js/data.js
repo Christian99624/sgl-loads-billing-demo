@@ -1,0 +1,154 @@
+// Demo data generator. All data is fictional and lives in the browser (localStorage).
+// In production this module is replaced by a TMFF / Dataverse data source (see docs/DATA-MODEL.md).
+(function () {
+  'use strict';
+
+  // Deterministic pseudo-random so every visitor sees the same demo data.
+  let seed = 20261217;
+  function rnd() { seed = (seed * 1664525 + 1013904223) % 4294967296; return seed / 4294967296; }
+  function pick(arr) { return arr[Math.floor(rnd() * arr.length)]; }
+  function int(min, max) { return Math.floor(rnd() * (max - min + 1)) + min; }
+  function pad(n, l) { return String(n).padStart(l, '0'); }
+
+  const CUSTOMERS = [
+    { id: 'SONY', name: 'SONY EUROPE BV', city: 'Schiphol', address: 'Taurusavenue 16', post: '2132 LS', country: 'NL' },
+    { id: 'SES', name: 'SONY EUROPE BV (SES) - SEMICONDUCTOR', city: 'Schiphol', address: 'Taurusavenue 16', post: '2132 LS', country: 'NL' },
+    { id: 'MURATA', name: 'Murata Electronics Europe B.V.', city: 'Hoofddorp', address: 'Daalmeerpad 25', post: '2131 HL', country: 'NL' },
+    { id: 'ARVATO', name: 'Arvato Benelux B.V. - Arvato SCM Solutions', city: 'Heijen', address: 'Kraaivenstraat 21', post: '6598 BA', country: 'NL' },
+    { id: 'KARCHER', name: 'Alfred Karcher SE & CO. KG', city: 'Winnenden', address: 'Alfred-Karcher-Str. 28', post: '71364', country: 'DE' },
+  ];
+
+  const SHIPPERS = [
+    ['GOERTEK INC', 'CNPVG'], ['SONY SEMICONDUCTOR SOLUTIONS CORPORATION', 'JPFUK'],
+    ['SONY CORPORATION', 'JPNRT'], ['CRESYN HANOI COMPANY LIMITED', 'VNHAN'],
+    ['GOERTEK TECHNOLOGY VINA CO.,LTD', 'VNHAN'], ['SONY ELECTRONICS OPERATIONS (CHINA) LTD', 'HKHKG'],
+    ['MURATA MANUFACTURING CO LTD', 'JPKIX'], ['FOXCONN PRECISION', 'CNSZX'],
+  ];
+  const FLIGHTS = ['CK205', 'CX271', 'KL862', 'SQ0324', 'EK9903', 'AY100', 'KL878', 'CV7342'];
+  const EXPORT_DEST = ['GBLHR', 'GBPND', 'JPTYO', 'ILTLV', 'IETUA', 'DEREG', 'USJFK', 'CHBSL', 'FRCDG'];
+  const EXPORT_CONSIGNEES = ['SONY UK CPCE', 'Isfar Consumer Products Ltd.', 'JHT JAPAN COMPANY', 'LIT - Leibniz-Institut', 'Sanofi', 'SONY ISRAEL'];
+
+  const IMPORT_TRUCKS = ['EX1', 'EX2', 'EX3', 'EX4', 'EX5', 'EX6', 'TA2', 'TB2', 'TC2', 'TD2', 'TF2', 'NTR', 'RIX', 'INS', 'NHR'];
+  const EXPORT_TRUCKS = ['EXP1', 'EXP2', 'EXP3'];
+
+  const HAULIERS = ['JAN DE RIJK B.V.', 'KOOPMAN LOGISTICS', 'VAN DER HELM', 'SGL OWN FLEET'];
+  const PICKUPS = [
+    { id: 'NLHICAMS', name: 'Schiphol Express C/O Horizon International Cargo', address: 'Prestickweg 50', city: 'Schiphol', post: '1118 LB', country: 'NL' },
+    { id: 'NLSWISS', name: 'Swissport Cargo Services', address: 'Pelikaanweg 1', city: 'Schiphol', post: '1118 DS', country: 'NL' },
+    { id: 'NLKLM', name: 'KLM Cargo Freight Building 5', address: 'Pelikaanweg 3', city: 'Schiphol', post: '1118 DS', country: 'NL' },
+  ];
+
+  // Week of 14-20 Dec 2026 (Mon-Sun)
+  const WEEK = ['2026-12-14', '2026-12-15', '2026-12-16', '2026-12-17', '2026-12-18', '2026-12-19', '2026-12-20'];
+
+  function makeImportJob(i) {
+    const [shipper, origin] = pick(SHIPPERS);
+    const cust = pick(CUSTOMERS.slice(0, 4));
+    const pcs = int(1, 24);
+    const wgt = Math.round((pcs * (5 + rnd() * 70)) * 10) / 10;
+    const prefix = pick(['MCN', 'SAC', 'MVN', 'MHK', 'HKGA']);
+    const hbl = prefix + pad(int(20000000, 69999999), 8);
+    return {
+      id: 'II' + (366700 + i), type: 'import', status: 'Fully Available',
+      hbl, mbl: pad(int(100, 999), 3) + '-' + pad(int(10000000, 99999999), 8),
+      shipper, consignee: cust.name, customerId: cust.id, custRef: hbl,
+      eta: WEEK[int(1, 5)], pcs, wgt, cube: Math.round(wgt / 167 * 1000) / 1000,
+      origin, destination: 'NLAMS', flight: pick(FLIGHTS),
+      allocated: { pcs: 0, wgt: 0, cube: 0 },
+    };
+  }
+
+  function makeExportJob(i) {
+    const cust = pick(CUSTOMERS);
+    const pcs = int(1, 12);
+    const wgt = Math.round((pcs * (3 + rnd() * 40)) * 10) / 10;
+    return {
+      id: 'DE' + (366800 + i), type: 'export', status: 'Fully Available',
+      hbl: rnd() > 0.4 ? 'FRA' + pad(int(10000, 99999), 8) : '',
+      mbl: rnd() > 0.4 ? pad(int(100, 999), 3) + '-' + pad(int(10000000, 99999999), 8) : '',
+      shipper: cust.name, consignee: pick(EXPORT_CONSIGNEES), customerId: cust.id, custRef: '',
+      eta: WEEK[int(2, 6)], pcs, wgt, cube: Math.round(wgt / 167 * 100) / 100,
+      origin: pick(['NLAMS', 'NLTLB', 'NLRTM']), destination: pick(EXPORT_DEST), flight: 'Road',
+      allocated: { pcs: 0, wgt: 0, cube: 0 },
+    };
+  }
+
+  // Rate card: four rate types requested by the business.
+  //   per_shipment: EUR per job (house) on a manifest
+  //   per_truck:    EUR per manifest (truck run)
+  //   per_kg:       EUR per kg, with optional minimum
+  //   fixed:        fixed EUR amount per invoice (e.g. handling, admin)
+  const RATES = [
+    { id: 'R1', customerId: 'SONY', type: 'per_truck', description: 'Truck run Schiphol - Sony DC', amount: 185, min: 0 },
+    { id: 'R2', customerId: 'SONY', type: 'per_kg', description: 'Airfreight handling per kg', amount: 0.045, min: 25 },
+    { id: 'R3', customerId: 'SONY', type: 'fixed', description: 'Customs documentation', amount: 35, min: 0 },
+    { id: 'R4', customerId: 'SES', type: 'per_shipment', description: 'Delivery per house (SES)', amount: 42.5, min: 0 },
+    { id: 'R5', customerId: 'SES', type: 'per_kg', description: 'Fuel surcharge per kg', amount: 0.02, min: 0 },
+    { id: 'R6', customerId: 'MURATA', type: 'per_truck', description: 'Dedicated truck Hoofddorp', amount: 145, min: 0 },
+    { id: 'R7', customerId: 'MURATA', type: 'per_shipment', description: 'Handling per house', amount: 18, min: 0 },
+    { id: 'R8', customerId: 'ARVATO', type: 'per_kg', description: 'Road transport per kg', amount: 0.11, min: 60 },
+    { id: 'R9', customerId: 'ARVATO', type: 'fixed', description: 'Admin fee', amount: 15, min: 0 },
+    { id: 'R10', customerId: 'KARCHER', type: 'per_shipment', description: 'Export handling per house', amount: 27.5, min: 0 },
+  ];
+
+  function build() {
+    seed = 20261217;
+    const jobs = [];
+    for (let i = 0; i < 53; i++) jobs.push(makeImportJob(i));
+    for (let i = 0; i < 41; i++) jobs.push(makeExportJob(i));
+
+    // A few pre-built manifests so the demo is not empty.
+    const manifests = [];
+    let mNo = 4120;
+    function addManifest(type, truck, date, jobIds, status) {
+      const m = {
+        id: 'CD' + pad(++mNo, 8), type, truck, date, status,
+        pickup: type === 'import' ? PICKUPS[0].id : '', haulier: pick(HAULIERS),
+        pickupTime: date + 'T07:00', deliveryTime: date + 'T10:30',
+        driver: pick(['P. de Vries', 'M. Jansen', 'K. Bakker', '']), vehicle: pick(['72-BLK-3', 'VX-881-N', '']),
+        notes: '', lines: [], milestones: [{ code: 'CREATED', at: date + 'T06:15' }], invoiceId: null,
+      };
+      jobIds.forEach((jid) => {
+        const j = jobs.find((x) => x.id === jid);
+        m.lines.push({ jobId: jid, pcs: j.pcs, wgt: j.wgt, cube: j.cube, pallets: int(0, 3) });
+        j.allocated = { pcs: j.pcs, wgt: j.wgt, cube: j.cube };
+        j.status = 'Allocated';
+      });
+      if (status !== 'Planned') m.milestones.push({ code: 'PICKED UP', at: date + 'T07:10' });
+      if (status === 'Delivered') m.milestones.push({ code: 'DELIVERED', at: date + 'T10:20' });
+      manifests.push(m);
+      return m;
+    }
+    const imp = jobs.filter((j) => j.type === 'import');
+    const exp = jobs.filter((j) => j.type === 'export');
+    addManifest('import', 'EX2', WEEK[1], imp.slice(0, 4).map((j) => j.id), 'Delivered');
+    addManifest('import', 'TC2', WEEK[2], imp.slice(4, 9).map((j) => j.id), 'Delivered');
+    addManifest('import', 'INS', WEEK[3], imp.slice(9, 13).map((j) => j.id), 'In transit');
+    addManifest('import', 'EX5', WEEK[3], imp.slice(13, 15).map((j) => j.id), 'Planned');
+    addManifest('export', 'EXP1', WEEK[2], exp.slice(0, 3).map((j) => j.id), 'Delivered');
+    addManifest('export', 'EXP2', WEEK[3], exp.slice(3, 5).map((j) => j.id), 'Planned');
+
+    // Simulate a few data-quality issues for the billing check board.
+    imp[20].mbl = ''; imp[21].hbl = imp[22].hbl; exp[10].destination = '';
+
+    return {
+      version: 3, jobs, manifests, rates: RATES.map((r) => ({ ...r })), invoices: [],
+      customers: CUSTOMERS, pickups: PICKUPS, hauliers: HAULIERS,
+      trucks: { import: IMPORT_TRUCKS, export: EXPORT_TRUCKS }, week: WEEK,
+      nextInvoice: 1,
+    };
+  }
+
+  const KEY = 'sgl-demo-state';
+  window.Store = {
+    load() {
+      try {
+        const s = JSON.parse(localStorage.getItem(KEY));
+        if (s && s.version === 3) return s;
+      } catch (e) { /* ignore */ }
+      const s = build(); this.save(s); return s;
+    },
+    save(s) { localStorage.setItem(KEY, JSON.stringify(s)); },
+    reset() { localStorage.removeItem(KEY); return this.load(); },
+  };
+})();

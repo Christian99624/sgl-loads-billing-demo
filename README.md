@@ -1,0 +1,31 @@
+# SGL Loads & Billing (demo)
+
+Clickable demo of a load-planning and invoicing tool for the SGL Amsterdam import, export and warehouse teams.
+All data is **fictional** and lives only in your browser (localStorage). "Reset demo data" in the sidebar restores it.
+
+## Run it
+No build step. Open `index.html` in a browser, or serve the folder:
+
+```
+python3 -m http.server 8000   # then open http://localhost:8000
+```
+
+## What is in the demo
+| Section | What it does |
+|---|---|
+| Overview | Dashboard: jobs waiting, trucks today, unbilled manifests, invoices, inventory |
+| SLE Import / SLE Export | Week tabs (Mon–Sun), truck slots (EX1…NHR / EXP1…3), available jobs table with search, sort, paging. Select jobs → "Allocate to truck" or click a truck |
+| Manifest | Houses / allocation (edit pcs, kg, cube, pallets per house, partial allocation), addresses & truck, print manifest, print CMR, documents upload, milestones, billing preview |
+| Billing checks | Data-quality tiles (missing MBL, duplicate house, invalid destination, unbilled, manual billing…) and "Generate billing" for all delivered trucks |
+| Invoices | One invoice per customer per truck; manual lines, recalculate, Draft → Sent → Paid, print/PDF, CSV export |
+| Rate card | Four price types per customer: per shipment (house), per truck run (split by weight), per kg (with minimum), fixed |
+| Inventory | Pieces received from delivered import trucks |
+
+## Structure
+```
+index.html      layout + sidebar
+css/style.css   SGL style (white sidebar, dark hero, red accents)
+js/data.js      demo data generator + localStorage store  ← replace with TMFF / Dataverse later
+js/app.js       views, routing, allocation and billing logic
+docs/DATA-MODEL.md  entities and fields, mapping notes for TMFF and Microsoft Copilot / Power Platform
+```
