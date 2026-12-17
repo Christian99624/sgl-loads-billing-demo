@@ -149,6 +149,20 @@
       ...todayM.filter((m) => m.status === 'Planned').map((m) => ({ pill: '<span class="pill blue">planned</span>', t: `${m.truck} · ${m.type} · ${m.lines.length} houses · ${m.haulier}`, href: `#/manifest/${m.id}/houses`, d: 'today' })),
       ...draft.map((i) => ({ pill: '<span class="pill amber">draft</span>', t: `Invoice ${i.id} · ${customer(i.customerId).name} · ${eur(i.total)}`, href: `#/invoice/${i.id}`, d: fmtDate(i.date) })),
     ];
+    const totals = S.manifests.length;
+    const counters = [
+      ['Shipments processed', 1681582 + S.manifests.reduce((a, m) => a + m.lines.length, 0)],
+      ['Trucks processed', 48210 + totals],
+      ['Invoices created', 244422 + S.invoices.length],
+      ['Documents published', 907704 + S.manifests.reduce((a, m) => a + (m.docs ? m.docs.length : 0), 0)],
+    ];
+    const annCols = [
+      { k: 'cat', t: 'Category', v: (a) => a.cat, h: (a) => `${a.pin ? '<span title="Pinned">📌</span> ' : ''}<span class="pill ${{ System: 'blue', Billing: 'red', Project: 'amber', Warehouse: 'green' }[a.cat] || ''}">${esc(a.cat)}</span>` },
+      { k: 'title', t: 'Title', v: (a) => a.title, h: (a) => `<a class="ann" data-ann="${esc(a.title)}">${esc(a.title)}</a>`, wrap: true },
+      { k: 'by', t: 'Posted by', v: (a) => a.by },
+      { k: 'on', t: 'Posted on', v: (a) => a.on, h: (a) => fmtDate(a.on) + ' ' + a.on.slice(11, 16) },
+    ];
+    const ann = window.ANNOUNCEMENTS.slice().sort((a, b) => (b.pin - a.pin) || b.on.localeCompare(a.on));
     return `
     <section class="hero">
       <div class="kicker">Thursday, 17 December 2026 · SGL Warehouse Amsterdam</div>
@@ -168,6 +182,8 @@
       ${stat('!', unbilled.length, 'Unbilled', 'delivered, not invoiced', unbilled.length ? 'color:var(--red)' : '')}
       ${stat('€', eur(billedNet).replace('€ ', '€'), 'Invoiced (net)', `${S.invoices.length} invoices`)}
     </div>
+    <div class="counters">${counters.map(([t, v]) => `<div><span>${t}</span><b>${v.toLocaleString('en-GB')}</b></div>`).join('')}</div>
+    <div class="card table-card" style="margin-top:14px"><div class="table-head"><h2>Notifications</h2>${searchBox('ann')}</div>${dataTable('ann', annCols, ann)}</div>
     <div class="section-label">Our tools</div>
     <div class="tools">
       <div class="card tool" data-go="#/manifests"><span class="tag">Truck manifests</span><div style="font-size:22px;color:var(--red)">▤</div>
@@ -566,7 +582,7 @@
 
   // ---------- events ----------
   document.addEventListener('click', (e) => {
-    const t = e.target.closest('[data-sort],[data-page],[data-day],[data-truck],[data-allocate],[data-add],[data-remove],[data-savemf],[data-addms],[data-invoice],[data-check],[data-genall],[data-setinv],[data-recalc],[data-addline],[data-addrate],[data-delrate],[data-csv],[data-go],[data-href]');
+    const t = e.target.closest('[data-sort],[data-page],[data-day],[data-truck],[data-allocate],[data-add],[data-remove],[data-savemf],[data-addms],[data-invoice],[data-check],[data-genall],[data-setinv],[data-recalc],[data-addline],[data-addrate],[data-delrate],[data-csv],[data-go],[data-ann],[data-href]');
     if (!t || t.closest('#modal')) return;
     const d = t.dataset;
     if (e.target.matches('input[type=checkbox]')) return;
@@ -633,6 +649,7 @@
       const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\ufeff' + csv], { type: 'text/csv' })); a.download = 'invoices.csv'; a.click();
     }
     else if (d.go) location.hash = d.go;
+    else if (d.ann) { const a = window.ANNOUNCEMENTS.find((x) => x.title === d.ann); modal(`<span class="pill">${esc(a.cat)}</span><h3 style="margin-top:10px">${esc(a.title)}</h3><p class="muted">${esc(a.by)} · ${fmtDate(a.on)} ${a.on.slice(11, 16)}</p><p>${esc(a.body)}</p><div class="foot"><button class="btn primary" data-close>Close</button></div>`); }
     else if (d.href && !e.target.closest('a,button,input,select')) location.hash = d.href;
   });
 

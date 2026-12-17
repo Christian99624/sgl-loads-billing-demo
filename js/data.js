@@ -152,3 +152,19 @@
     reset() { localStorage.removeItem(KEY); return this.load(); },
   };
 })();
+
+// Demo announcements for the home page (fictional).
+window.ANNOUNCEMENTS = [
+  { cat: 'System', title: 'Planned downtime: Sunday 20th December 06:00–08:00 CET', by: 'IT Support', on: '2026-12-15T09:12', pin: true, body: 'The planning and billing system will be unavailable during maintenance. Please print manifests for Sunday trucks in advance.' },
+  { cat: 'Project', title: 'Transition to TMFF: NL planning update', by: 'Project team', on: '2026-12-10T14:30', pin: true, body: 'Import and export jobs will be read from TMFF after go-live. Until then this demo uses fictional data.' },
+  { cat: 'Billing', title: 'New rate card for Sony Europe from 1 January 2027', by: 'Finance', on: '2026-12-08T11:05', pin: true, body: 'Per-truck and per-kg rates are updated in the rate card. Draft invoices created before 1 January keep the old rates.' },
+  { cat: 'Warehouse', title: 'Fiscal year-end stocktaking 28–29 December', by: 'Warehouse', on: '2026-12-04T08:40', pin: false, body: 'No inbound trucks after 14:00 on 28 December. Please plan EX trucks accordingly.' },
+  { cat: 'Trucking', title: 'New haulier added: Koopman Logistics', by: 'Import team', on: '2026-11-27T16:20', pin: false, body: 'Koopman Logistics is now available in the Trucking co list for import and export manifests.' },
+  { cat: 'System', title: 'CMR print now includes MAWB / HAWB per line', by: 'IT Support', on: '2026-11-20T10:02', pin: false, body: 'The consolidated CMR shows every house on the truck with pcs, kg and cbm.' },
+  { cat: 'Billing', title: 'Reminder: fix red billing checks before month-end', by: 'Finance', on: '2026-11-18T09:00', pin: false, body: 'Duplicate houses and missing MBL block invoice generation.' },
+  { cat: 'Export', title: 'EXP3 truck runs Tuesday and Thursday only', by: 'Export team', on: '2026-11-12T13:45', pin: false, body: 'Allocate export jobs for Belgium and France to EXP3 on those days.' },
+  { cat: 'System', title: 'Server upgrade completed', by: 'IT Support', on: '2026-11-02T07:38', pin: false, body: 'Pages load faster now. Report any issue to IT Support.' },
+  { cat: 'Import', title: 'Schiphol pickup addresses updated', by: 'Import team', on: '2026-10-28T15:10', pin: false, body: 'Swissport and KLM Cargo addresses were added to the pickup list.' },
+  { cat: 'Warehouse', title: 'Dock 3 closed for repairs this week', by: 'Warehouse', on: '2026-10-21T08:15', pin: false, body: 'Use docks 1, 2 and 4.' },
+  { cat: 'System', title: 'Welcome to the new SGL Loads & Billing demo', by: 'Project team', on: '2026-10-15T12:00', pin: false, body: 'Explore import and export planning, manifests and invoicing with demo data.' },
+];

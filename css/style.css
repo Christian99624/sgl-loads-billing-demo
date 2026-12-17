@@ -172,3 +172,10 @@ tfoot td { font-weight: 700; background: #fafafb; }
   main { padding: 0; }
   .doc { box-shadow: none; max-width: none; padding: 0; }
 }
+.counters { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-top: 14px; }
+.counters div { background: var(--hero); color: #fff; border-radius: var(--radius); padding: 14px 18px; border-left: 4px solid var(--red); }
+.counters span { display: block; font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: #c9ccd3; font-weight: 600; }
+.counters b { font-size: 24px; }
+a.ann { color: var(--ink); font-weight: 500; cursor: pointer; }
+a.ann:hover { color: var(--red); }
+@media (max-width: 1100px) { .counters { grid-template-columns: repeat(2, 1fr); } }
