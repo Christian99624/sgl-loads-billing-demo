@@ -254,6 +254,12 @@ td.y .cell:focus { background: #fff; border-color: #e5c84f; }
 .print_item_list { border: 1px solid #ccc; margin-top: 4px; }
 .print_item_list thead th { background: #f2f2f2; border-bottom: 1px solid #ccc; color: #444; font-size: 11px; }
 .print_item_list tbody td { border-top: 1px solid #e3e3e3 !important; background: #fff !important; }
+.mf-no { font-size: 20px; font-weight: 700; padding-right: 10px; }
+.mf-bc svg { max-width: 220px; height: 34px; }
+.print-manifest p { margin: 6px 0; }
+.mf-status { margin-top: 16px; }
+.mf-status td, .mf-status th { text-align: left; }
+.print_item_list tr.tot td { border-top: 1px solid #bbb !important; font-size: 10.5px; }
 .sign-box { border: 1px solid #ccc; margin-top: 18px; padding: 8px 6px 12px; }
 .sign-box hr { border: 0; border-top: 1px solid #ccc; margin: 16px 0 10px; }
 .sr { display: flex; gap: 14px; margin-top: 14px; align-items: flex-end; }

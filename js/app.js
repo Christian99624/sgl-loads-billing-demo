@@ -495,26 +495,32 @@
     const { pickup, deliver } = manifestParties(m);
     const t = mTotals(m);
     const showRef = ui.showRef !== false, showDim = ui.showDim !== false;
-    // Column order requested by owner: JOB, MBL, HBL, PCS, WGT, CUBE, Status (+ Customs Ref, PLT, SLAC).
-    const items = m.lines.map((l) => { const j = job(l.jobId); return `<tr><td>${j.id}</td><td>${esc(j.mbl)}</td><td>${esc(j.hbl)}</td><td class="r">${l.pcs}</td><td class="r">${n1(l.wgt)}</td><td class="r">${(+l.cube || 0).toFixed(2)}</td><td class="c">${esc(l.customsStatus || '')}</td><td>${esc(l.customsRef || '')}</td><td class="r">${l.pallets || 0}</td><td class="r">${l.slac != null ? l.slac : l.pcs}</td></tr>
-      ${showDim ? `<tr class="dims"><td colspan="10"><strong>Dims:</strong> ${esc(l.dims || '')}</td></tr>` : ''}
-      ${showRef ? `<tr class="dimsref"><td colspan="5"><strong>References:</strong> ${esc(l.refText || '')}</td><td colspan="5"><strong>Goods:</strong> ${esc(l.goods || '')}</td></tr>` : ''}`; }).join('');
-    const slac = m.lines.reduce((a, l) => a + (+(l.slac != null ? l.slac : l.pcs) || 0), 0);
+    const dt = (v) => v ? v.replace('T', ' ') + ':00.000' : '';
+    const st = (l) => l.customsStatus || '—';
+    // Dims / References / Goods rows are printed only when they are filled in.
+    const items = m.lines.map((l) => { const j = job(l.jobId); return `<tr><td>${j.id}</td><td>${esc(j.mbl)}</td><td>${esc(j.hbl)}</td><td class="r">${l.pcs}</td><td class="r">${n1(l.wgt)}</td><td class="r">${(+l.cube || 0).toFixed(1)}</td><td class="c">${esc(st(l))}</td></tr>
+      ${showDim && l.dims ? `<tr class="dims"><td colspan="7"><strong>Dims:</strong> ${esc(l.dims)}</td></tr>` : ''}
+      ${showRef && (l.refText || l.goods) ? `<tr class="dimsref"><td colspan="4">${l.refText ? `<strong>References:</strong> ${esc(l.refText)}` : ''}</td><td colspan="3">${l.goods ? `<strong>Goods:</strong> ${esc(l.goods)}` : ''}</td></tr>` : ''}`; }).join('');
+    const byStatus = {};
+    m.lines.forEach((l) => { const k = st(l); const g = byStatus[k] = byStatus[k] || { n: 0, pcs: 0, wgt: 0, cube: 0 }; g.n++; g.pcs += +l.pcs || 0; g.wgt += +l.wgt || 0; g.cube += +l.cube || 0; });
+    const customsRef = (m.lines.find((l) => l.customsRef) || {}).customsRef || '';
     const line = (label, w = 1) => `<div class="sl" style="flex:${w}"><span>${label}</span><i></i></div>`;
     return `<div class="print-bar no-print"><span>Manifest A4</span><button class="btn primary big-print" onclick="window.print()">🖨 Print Manifest</button><button class="btn big-print ghost" onclick="window.print()" title="In the print dialog choose Save as PDF">⬇ Save as PDF</button><a class="btn big-print ghost" href="#/manifest/${m.id}/cmr">🖨 Print CMR</a></div><div class="page-a4 print-manifest">
-      <table class="ph-head"><tr><td style="width:62%"><img src="assets/logo.webp" alt="" style="height:58px"></td>
-        <td class="c"><h3>${esc(m.manifestType || '')}</h3><h4>${m.id}</h4><div class="muted">Page 1</div>
-          <a class="no-print print-ico" onclick="window.print()" title="Print">🖨 Print</a><div>${barcode39('NL' + m.id)}</div></td></tr></table>
-      <table class="ph-addr"><tr><td style="width:33%"><b>Collect From</b><br>${addrLines(pickup)}</td><td><b>Deliver To</b><br>${addrLines(deliver)}</td>
-        <td style="width:30%"><b>Pickup on:</b> ${fmtDate(m.pickupTime)}<br><br><b>Deliver on:</b> ${fmtDate(m.deliveryTime)}<br><br><b>Acc Ref:</b> ${esc((m.refs || {}).acc || '')}<br><b>Ops Ref:</b> ${esc((m.refs || {}).ops || '')}</td></tr></table>
-      <p><b>Trucking:</b> ${esc(m.haulier)}</p><p><b>Notes:</b><br>${esc(m.notes || '')}</p>
+      <table class="ph-head"><tr><td style="width:60%"><img src="assets/logo.webp" alt="" style="height:52px"></td>
+        <td class="r"><div class="mf-no">${m.id}</div><div class="muted c" style="text-align:right;padding-right:40px">Page 1</div>
+          <div class="no-print" style="text-align:right;margin-top:4px"><a class="print-ico" onclick="window.print()" title="Print">🖨 Print</a></div><div class="mf-bc">${barcode39('NL' + m.id)}</div></td></tr></table>
+      <table class="ph-addr"><tr><td style="width:33%"><b>Collect From</b><br>${addrLines(pickup)}</td><td style="width:32%"><b>Deliver To</b><br>${addrLines(deliver)}</td>
+        <td><b>Pickup on:</b> ${dt(m.pickupTime)}<br><b>Deliver on:</b> ${dt(m.deliveryTime)}<br><b>Acc Ref:</b> ${esc((m.refs || {}).acc || '')}<br><b>Ops Ref:</b> ${esc((m.refs || {}).ops || '')}<br><b>Customs Ref:</b> ${esc(customsRef)}</td></tr></table>
+      <p><b>Trucking:</b> ${esc(m.haulier)}</p><p><b>Notes:</b> ${esc(m.notes || '')}</p>
       <div class="det-head"><b>Details</b><span class="no-print"><label><input type="checkbox" data-showref ${showRef ? 'checked' : ''}> Show Reference</label> <label><input type="checkbox" data-showdim ${showDim ? 'checked' : ''}> Show Dimensions</label></span></div>
-      <table class="print_item_list"><thead><tr><th style="width:70px">JOB</th><th style="width:110px">MBL</th><th style="width:110px">HBL</th><th class="r" style="width:40px">PCS</th><th class="r" style="width:60px">WGT</th><th class="r" style="width:50px">CUBE</th><th class="c" style="width:55px">Status</th><th>Customs Ref</th><th class="r" style="width:34px">PLT</th><th class="r" style="width:40px">SLAC</th></tr></thead>
-        <tbody>${items}<tr><td colspan="3"><b>TOTAL NO OF PACKAGE</b></td><td class="r"><b>${t.pcs}</b></td><td class="r"><b>${n1(t.wgt)}</b></td><td class="r"><b>${t.cube.toFixed(2)}</b></td><td colspan="4" class="r"><b>${slac} SKID &nbsp;&nbsp;${t.pallets} PLT</b></td></tr></tbody></table>
+      <table class="print_item_list"><thead><tr><th style="width:70px">JOB</th><th style="width:120px">MBL</th><th style="width:120px">HBL</th><th class="r" style="width:40px">PCS</th><th class="r" style="width:55px">WGT</th><th class="r" style="width:50px">CUBE</th><th class="c">Status</th></tr></thead>
+        <tbody>${items}<tr class="tot"><td colspan="3"><b>TOTAL NO OF SHIPMENTS</b></td><td colspan="4" class="r"><b>${m.lines.length} Shipments &nbsp; ${t.pcs} Pcs &nbsp; ${n1(t.wgt)}Kg Wgt &nbsp; ${t.cube.toFixed(2)} Cube</b></td></tr></tbody></table>
+      <table class="print_item_list mf-status"><thead><tr><th>Status</th><th>Total Shipments</th><th>Total Pcs</th><th>Total Wgt(KG)</th><th>Total Cube</th></tr></thead>
+        <tbody>${Object.entries(byStatus).map(([k, g]) => `<tr><td>${esc(k)}</td><td>${g.n}</td><td>${g.pcs}</td><td>${n1(g.wgt)}</td><td>${g.cube.toFixed(2)}</td></tr>`).join('')}</tbody></table>
       <div class="sign-box"><b>Pickup Driver</b>
         <div class="sr">${line('Print Name:')}${line('Trailer Number:')}${line('Seal Number:')}</div>
         <div class="sr">${line('Total PCS:')}${line('Date:')}${line('Time In:')}${line('Time Out:')}</div><hr>
-        <div class="sr"><div style="flex:1"><b>Consignee Information</b><br>Received By Consignee</div>${line('Time In:', 1.4)}${line('Time Out:', 1.4)}</div>
+        <div class="sr"><div style="flex:1"><b>Warehouse Information</b><br>Warehouse Employee</div>${line('Time In:', 1.4)}${line('Time Out:', 1.4)}</div>
         <div class="sr">${line('Print Name:', 1.3)}${line('Signature:', 1.3)}${line('Time:', .7)}${line('PCS:', .7)}</div></div>
       <div class="printed-by">${printedBy()}</div></div>`;
   }
