@@ -233,7 +233,7 @@
     const imp = type === 'import';
     const m = { id: 'CD' + String(last + 1).padStart(8, '0'), type, truck, date, status: 'Planned', manifestType,
       pickupParty: imp ? 'NLHICAMS' : 'NLSGLAMS', pickupAddr: imp ? 'A1' : 'A5', deliverParty: imp ? 'NLSGLAMS' : '', deliverAddr: imp ? 'A5' : '',
-      pickup: imp ? S.pickups[0].id : '', haulier: S.hauliers[0], vehicleType: 'BOX', pickupTime: date + 'T07:00', deliveryTime: date + 'T10:30',
+      pickup: imp ? S.pickups[0].id : '', haulier: 'JAN DE RIJK B.V.', vehicleType: 'BOX', pickupTime: date + 'T07:00', deliveryTime: date + 'T10:30',
       driver: '', vehicle: '', pickupBy: '', deliveredBy: '', refs: { acc: '', ops: '', confirmed: false }, notes: '', lines: [], docs: [], pod: null,
       milestones: [{ code: 'CREATED', at: date + 'T' + new Date().toTimeString().slice(0, 5) }], invoiceId: null };
     S.manifests.push(m);
@@ -436,7 +436,7 @@
         <div class="panel" style="margin:0"><div class="ph" style="font-size:14px">Pickup Address Details</div><div class="pb">${box(addrOf(m.pickupParty, m.pickupAddr))}</div></div>
         <div class="panel" style="margin:0"><div class="ph" style="font-size:14px">Delivery Address Details</div><div class="pb">${box(addrOf(m.deliverParty, m.deliverAddr))}</div></div></div>
       <div class="form-grid" style="grid-template-columns:1fr 1fr;margin-top:16px;gap:10px 40px">
-        <div class="field"><label>Trucking Co</label><select class="input" data-mf="haulier"><option value="">-Select-</option>${S.hauliers.map((h) => `<option ${h === m.haulier ? 'selected' : ''}>${esc(h)}</option>`).join('')}</select></div>
+        <div class="field"><label>Trucking Co</label><input class="input" list="truckerList" data-mfh placeholder="Type trucker name or code…" value="${esc(m.haulier || '')}" autocomplete="off"><datalist id="truckerList">${(window.TRUCKER_LIST || []).map(([c, n]) => `<option value="${esc(n)}">${esc(c)}</option>`).join('')}</datalist></div>
         <div class="field"><label>Pickup Time</label><input class="input" type="time" data-mft="pickupTime" value="${tm(m.pickupTime)}"></div>
         <div class="field"><label>Pickup Date</label><input class="input" type="date" data-mfd="pickupTime" value="${dt(m.pickupTime)}"></div>
         <div class="field"><label>Delivery Time</label><input class="input" type="time" data-mft="deliveryTime" value="${tm(m.deliveryTime)}"></div>
@@ -800,7 +800,7 @@
     trucks: { t: 'Trucks per day', rows: () => S.week.map((d, i) => [DAYS[i] + ' ' + fmtDate(d), S.manifests.filter((m) => m.date === d).length]) },
     kg: { t: 'Kg per customer', rows: () => S.customers.map((c) => [c.name, Math.round(S.jobs.filter((j) => j.customerId === c.id).reduce((a, j) => a + j.wgt, 0))]) },
     inv: { t: 'Invoiced per customer (net €)', rows: () => S.customers.map((c) => [c.name, Math.round(S.invoices.filter((i) => i.customerId === c.id).reduce((a, i) => a + i.net, 0))]) },
-    haul: { t: 'Trucks per trucker', rows: () => S.hauliers.map((h) => [h, S.manifests.filter((m) => m.haulier === h).length]) },
+    haul: { t: 'Trucks per trucker', rows: () => S.hauliers.map((h) => [h, S.manifests.filter((m) => m.haulier === h).length]).filter((r) => r[1] > 0) },
     origin: { t: 'Import shipments per origin', rows: () => { const o = {}; S.jobs.filter((j) => j.type === 'import').forEach((j) => { o[j.origin] = (o[j.origin] || 0) + 1; }); return Object.entries(o).sort((a, b) => b[1] - a[1]); } },
   };
   function viewReport() {
@@ -1081,6 +1081,7 @@
     else if (d.mfv !== undefined) { ui.mf.rows[+d.mfv].v = e.target.value; }
     else if (d.mftype !== undefined) { ui.mf.mtype = e.target.value; ui.page.manifests = 1; render(); }
     else if (d.mfp !== undefined) { const m = manifest(route()[1]); const raw = e.target.value.trim(); const code = (raw.match(/\(([^()]+)\)$/) || [])[1]; const p = party(code) || party(raw) || S.parties.find((x) => x.name.toLowerCase() === raw.toLowerCase()); if (raw && !p) { toast('Party not found: ' + raw); return; } saveMfForm(); m[d.mfp] = p ? p.id : ''; m[d.mfp === 'pickupParty' ? 'pickupAddr' : 'deliverAddr'] = p ? p.addresses[0].id : ''; save(); render(); }
+    else if (d.mfh !== undefined) { const m = manifest(route()[1]); const raw = e.target.value.trim(); const hit = (window.TRUCKER_LIST || []).find(([c, n]) => n.toLowerCase() === raw.toLowerCase() || c.toLowerCase() === raw.toLowerCase()); if (raw && !hit) { toast('Trucker not found: ' + raw); e.target.value = m.haulier || ''; return; } saveMfForm(); m.haulier = hit ? hit[1] : ''; save(); toast('Trucking Co: ' + (m.haulier || '—')); }
     else if (d.mfa !== undefined) { const m = manifest(route()[1]); saveMfForm(); m[d.mfa] = e.target.value; save(); render(); }
     else if (d.mref !== undefined) { const m = manifest(route()[1]); m.refs[d.mref] = e.target.type === 'checkbox' ? e.target.checked : e.target.value; save(); }
     else if (d.ref !== undefined) { const [jid, f] = d.ref.split(':'); const m = manifest(route()[1]); const l = m.lines.find((x) => x.jobId === jid); l[f] = f === 'isDG' ? !!e.target.value : e.target.value; save(); }

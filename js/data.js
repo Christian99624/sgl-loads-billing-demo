@@ -79,7 +79,10 @@
     return list;
   }
   const PARTIES = buildParties();
-  const HAULIERS2 = ['JAN DE RIJK B.V.', 'KOOPMAN LOGISTICS', 'VAN DER HELM', 'SGL OWN FLEET', 'FedEx Express', 'UPS - United Parcel Service Nederland'];
+  // Full hiCloud trucker list (names); demo manifests use a handful of them.
+  const TRUCKERS = [...new Set((window.TRUCKER_LIST || []).map((t) => t[1]))];
+  const HAULIERS2 = ['JAN DE RIJK B.V.', 'Neele Transport Amsterdam', 'Dobbe Transport B.V.', 'NLSGLHFD - SGL Hoofddorp Schiphol', 'FedEx Express', 'UPS - United Parcel Service Nederland B.V.'];
+  const HAULIER_ALIAS = { 'KOOPMAN LOGISTICS': 'Neele Transport Amsterdam', 'VAN DER HELM': 'Dobbe Transport B.V.', 'SGL OWN FLEET': 'NLSGLHFD - SGL Hoofddorp Schiphol', 'UPS - United Parcel Service Nederland': 'UPS - United Parcel Service Nederland B.V.' };
   const CARRIERS = ['KLM Cargo', 'Cargolux', 'Emirates SkyCargo', 'DSV Road', 'DHL Freight'];
 
   // Week of 14-20 Dec 2026 (Mon-Sun)
@@ -192,7 +195,7 @@
 
     return {
       version: 5, jobs, manifests, rates: RATES.map((r) => ({ ...r })), invoices: [],
-      customers: CUSTOMERS, pickups: PICKUPS, hauliers: HAULIERS2, parties: PARTIES, manifestTypes: MANIFEST_TYPES, vehicleTypes: VEHICLE_TYPES, carriers: CARRIERS,
+      customers: CUSTOMERS, pickups: PICKUPS, hauliers: TRUCKERS, parties: PARTIES, manifestTypes: MANIFEST_TYPES, vehicleTypes: VEHICLE_TYPES, carriers: CARRIERS,
       trucks: { import: IMPORT_TRUCKS, export: EXPORT_TRUCKS }, week: WEEK,
       nextInvoice: 1,
     };
@@ -208,6 +211,11 @@
           if (!s.parties || s.parties.length < 100) {
             s.parties = PARTIES;
             (s.manifests || []).forEach((m) => { ['pickupParty', 'deliverParty'].forEach((k) => { if (PARTY_ALIAS[m[k]]) m[k] = PARTY_ALIAS[m[k]]; }); });
+            this.save(s);
+          }
+          if (!s.hauliers || s.hauliers.length < 50) {
+            s.hauliers = TRUCKERS;
+            (s.manifests || []).forEach((m) => { if (HAULIER_ALIAS[m.haulier]) m.haulier = HAULIER_ALIAS[m.haulier]; if (m.pickupBy && HAULIER_ALIAS[m.pickupBy]) m.pickupBy = HAULIER_ALIAS[m.pickupBy]; });
             this.save(s);
           }
           return s;
