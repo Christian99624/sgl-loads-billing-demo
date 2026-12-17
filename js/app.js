@@ -698,26 +698,37 @@
 
   // ---------- Cost / Sale ----------
   function costSale(m) {
-    const cost = vtype(m.vehicleType).cost || 150;
+    const o = m.cs || {};
     const custs = [...new Set(m.lines.map((l) => job(l.jobId).customerId))];
     const inv = S.invoices.filter((i) => i.manifestId === m.id);
-    const sale = inv.length ? inv.reduce((a, i) => a + i.net, 0) : custs.reduce((a, c) => a + invoiceLinesFor(m, c).reduce((x, l) => x + l.total, 0), 0);
-    return { cost, sale: Math.round(sale * 100) / 100, margin: Math.round((sale - cost) * 100) / 100, invoiced: inv.length > 0 };
+    const calcSale = inv.length ? inv.reduce((a, i) => a + i.net, 0) : custs.reduce((a, c) => a + invoiceLinesFor(m, c).reduce((x, l) => x + l.total, 0), 0);
+    const cost = o.cost != null && o.cost !== '' ? +o.cost : (vtype(m.vehicleType).cost || 150);
+    const sale = o.sale != null && o.sale !== '' ? +o.sale : Math.round(calcSale * 100) / 100;
+    return { cost, sale, margin: Math.round((sale - cost) * 100) / 100, invoiced: inv.length > 0, manual: o.sale != null && o.sale !== '',
+      billTo: o.billTo || (custs.length === 1 ? custs[0] : custs.length ? 'MULTI' : ''), taxCode: o.taxCode || 'NL21' };
   }
   function viewCostSale() {
     const list = S.manifests.slice().sort((a, b) => b.date.localeCompare(a.date));
     const tot = list.reduce((t, m) => { const c = costSale(m); return { cost: t.cost + c.cost, sale: t.sale + c.sale }; }, { cost: 0, sale: 0 });
+    const delName = (m) => { const a = addrOf(m.deliverParty, m.deliverAddr); return a ? a.name : ((party(m.deliverParty) || {}).name || ''); };
     const cols = [
-      { k: 'id', t: 'Manifest', v: (m) => m.id, h: (m) => `<a class="btn link" href="#/manifest/${m.id}/billing"><b>${m.id}</b></a>` }, { k: 'd', t: 'Date', v: (m) => m.date, h: (m) => fmtDate(m.date) },
-      { k: 'tr', t: 'Truck', v: (m) => m.truck }, { k: 'h', t: 'Trucker', v: (m) => m.haulier }, { k: 'v', t: 'Vehicle Type', v: (m) => vtype(m.vehicleType).name },
-      { k: 'c', t: 'Cost', v: (m) => costSale(m).cost, h: (m) => eur(costSale(m).cost), num: true },
-      { k: 's', t: 'Sale', v: (m) => costSale(m).sale, h: (m) => eur(costSale(m).sale) + (costSale(m).invoiced ? '' : ' <span class="muted">(est.)</span>'), num: true },
-      { k: 'm', t: 'Margin', v: (m) => costSale(m).margin, h: (m) => { const c = costSale(m); return `<b style="color:${c.margin < 0 ? 'var(--red)' : 'var(--green)'}">${eur(c.margin)}</b>`; }, num: true },
-      { k: 'p', t: 'Margin %', v: (m) => { const c = costSale(m); return c.sale ? c.margin / c.sale : 0; }, h: (m) => { const c = costSale(m); return c.sale ? Math.round(c.margin / c.sale * 100) + '%' : '—'; }, num: true },
+      { k: 'ty', t: 'Type', v: (m) => m.type === 'import' ? 'SLETrucking' : 'TruckManifest' },
+      { k: 'id', t: 'Manifest No', v: (m) => m.id },
+      { k: 'dn', t: 'Del Name', v: delName, wrap: true },
+      { k: 'dd', t: 'Date Deliver', v: (m) => m.status === 'Delivered' ? m.deliveryTime : '', h: (m) => m.status === 'Delivered' ? fmtDate(m.deliveryTime) + ' ' + m.deliveryTime.slice(11, 16) : '' },
+      { k: 'tr', t: 'Trucker', v: (m) => m.haulier, wrap: true },
+      { k: 'pd', t: 'POD Date', v: (m) => m.pod ? m.pod.at : '', h: (m) => m.pod ? fmtDate(m.pod.at) : '' },
+      { k: 'pn', t: 'POD Name', v: (m) => m.pod ? m.pod.signedBy : '' },
+      { k: 'c', t: 'Cost', v: (m) => costSale(m).cost, h: (m) => costSale(m).cost.toFixed(2), num: true },
+      { k: 's', t: 'Sale', v: (m) => costSale(m).sale, h: (m) => { const c = costSale(m); return c.sale.toFixed(2) + (c.invoiced || c.manual ? '' : '<span class="muted" title="estimate from rate card">*</span>'); }, num: true },
+      { k: 'm', t: 'Margin', v: (m) => costSale(m).margin, h: (m) => { const c = costSale(m); return `<b style="color:${c.margin < 0 ? 'var(--red)' : 'var(--green)'}">${c.margin.toFixed(2)}</b>`; }, num: true },
+      { k: 'b', t: 'Bill To Acc', v: (m) => costSale(m).billTo },
+      { k: 'tc', t: 'Tax Code', v: (m) => costSale(m).taxCode },
+      { k: 'a', t: '', v: () => '', h: (m) => `<span style="display:inline-flex;gap:4px"><button class="btn sm" title="Edit cost / sale" data-csedit="${m.id}">✎</button><a class="btn sm" style="background:var(--amber);border-color:var(--amber)" title="Details" href="#/manifest/${m.id}/billing">i</a></span>` },
     ];
-    return `<div class="page-head"><div><h1>Cost/Sale</h1><div class="sub">Truck cost (vehicle type tariff) against sale (invoices, or estimate from the rate card)</div></div></div>
+    return `<div class="page-head"><div><h1>Cost/Sale</h1><div class="sub">Truck cost against sale per manifest. * = sale estimated from the rate card until invoiced.</div></div></div>
       <div class="tiles" style="margin-bottom:16px"><div class="tile"><span>Total cost</span><b>${eur(tot.cost)}</b></div><div class="tile blue"><span>Total sale</span><b>${eur(tot.sale)}</b></div><div class="tile ${tot.sale - tot.cost < 0 ? 'red' : 'green'}"><span>Margin</span><b>${eur(tot.sale - tot.cost)}</b></div></div>
-      <div class="card table-card"><div class="table-head"><h2>☰ Per truck</h2>${searchBox('cs')}</div>${dataTable('cs', cols, list, { per: 15 })}</div>`;
+      <div class="card table-card"><div class="table-head"><span>Display 10 records</span><span>Search: ${searchBox('cs', '')}</span></div>${dataTable('cs', cols, list, { per: 10 })}</div>`;
   }
 
   // ---------- Report ----------
@@ -840,7 +851,7 @@
 
   // ---------- events ----------
   document.addEventListener('click', (e) => {
-    const t = e.target.closest('[data-sort],[data-page],[data-day],[data-truck],[data-allocate],[data-add],[data-remove],[data-savemf],[data-addms],[data-invoice],[data-check],[data-genall],[data-setinv],[data-recalc],[data-addline],[data-addrate],[data-delrate],[data-csv],[data-go],[data-ann],[data-refresh],[data-dash],[data-step],[data-newmf],[data-delmf],[data-mfsearch],[data-mfreset],[data-mfadd],[data-mfdel],[data-mfxls],[data-trucktypes],[data-podsave],[data-podclear],[data-repxls],[data-mapdir],[data-tadd],[data-tdel],[data-tsearch],[data-treset],[data-bulkms],[data-href]');
+    const t = e.target.closest('[data-sort],[data-page],[data-day],[data-truck],[data-allocate],[data-add],[data-remove],[data-savemf],[data-addms],[data-invoice],[data-check],[data-genall],[data-setinv],[data-recalc],[data-addline],[data-addrate],[data-delrate],[data-csv],[data-go],[data-ann],[data-refresh],[data-dash],[data-step],[data-newmf],[data-delmf],[data-mfsearch],[data-mfreset],[data-mfadd],[data-mfdel],[data-mfxls],[data-trucktypes],[data-podsave],[data-podclear],[data-repxls],[data-mapdir],[data-csedit],[data-tadd],[data-tdel],[data-tsearch],[data-treset],[data-bulkms],[data-href]');
     if (!t || t.closest('#modal')) return;
     const d = t.dataset;
     if (e.target.matches('input[type=checkbox]')) return;
@@ -950,6 +961,18 @@
     }
     else if (d.podclear) { manifest(d.podclear).pod = null; save(); render(); }
     else if (d.repxls !== undefined) { const R = REPORTS[ui.report || 'trucks']; downloadCsv('report.csv', [['Item', 'Value']].concat(R.rows())); }
+    else if (d.csedit) {
+      const m = manifest(d.csedit); const c = costSale(m);
+      modal(`<h3>Cost/Sale · ${m.id}</h3><div class="form-grid" style="grid-template-columns:1fr 1fr">
+        <div class="field"><label>Cost €</label><input class="input" type="number" step="0.01" id="csC" value="${c.cost}"></div>
+        <div class="field"><label>Sale €</label><input class="input" type="number" step="0.01" id="csS" value="${c.sale}"></div>
+        <div class="field"><label>Bill To Acc</label><select class="input" id="csB">${['MULTI'].concat(S.customers.map((x) => x.id)).map((x) => `<option ${x === c.billTo ? 'selected' : ''}>${x}</option>`).join('')}</select></div>
+        <div class="field"><label>Tax Code</label><select class="input" id="csT">${['NL21', 'NL9', 'NL0', 'EU-RC', 'EXPORT0'].map((x) => `<option ${x === c.taxCode ? 'selected' : ''}>${x}</option>`).join('')}</select></div></div>
+        <p class="muted">Leave Sale empty to use invoices / rate card.</p>
+        <div class="foot"><button class="btn light" data-close>Cancel</button><button class="btn primary" id="csOk">Update</button></div>`, (mo) => {
+        $('#csOk', mo).onclick = () => { m.cs = { cost: $('#csC').value, sale: $('#csS').value === String(c.sale) && !c.manual ? '' : $('#csS').value, billTo: $('#csB').value, taxCode: $('#csT').value }; save(); closeModal(); render(); toast('Cost/Sale updated'); };
+      });
+    }
     else if (d.mapdir) { ui.mapDir = d.mapdir; render(); }
     else if (d.refresh !== undefined) { const n = new Date(); ui.refreshed = `17/12/2026 ${n.toTimeString().slice(0, 8)}`; render(); toast('Refreshed'); }
     else if (d.dash) { ui.dashTab = d.dash; render(); }
