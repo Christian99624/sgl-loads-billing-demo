@@ -49,7 +49,7 @@
     { id: 'VAN', name: 'Van', maxKg: 1200, cost: 95 },
   ];
   // Address book: parties with one or more addresses (pickup / delivery choices).
-  const PARTIES = [
+  const DEMO_PARTIES = [
     { id: 'NLHICAMS', name: 'NLHICAMS - HORIZON INTERNATIONAL CARGO B.V.', addresses: [
       { id: 'A1', name: 'Schiphol Express C/O Horizon International Cargo', address: 'Prestickweg 50', city: 'Schiphol', post: '1118 LB', country: 'NL' },
       { id: 'A2', name: 'Horizon International Cargo - Warehouse 2', address: 'Anchoragelaan 40', city: 'Schiphol', post: '1118 LD', country: 'NL' }] },
@@ -65,6 +65,20 @@
     { id: 'TNT', name: 'TNT EXPRESS NEDERLAND BV (NLTNT026)', addresses: [{ id: 'A11', name: 'TNT Express Hub', address: 'Hoeksteen 1', city: 'Hoofddorp', post: '2132 MS', country: 'NL' }] },
     { id: 'UPS', name: 'UPS SCS (NEDERLAND) BV (USB031)', addresses: [{ id: 'A12', name: 'UPS SCS Roermond', address: 'Mijnheerkensweg 33', city: 'Roermond', post: '6041 TA', country: 'NL' }] },
   ];
+  // Demo party ids -> real hiCloud codes from the address book.
+  const PARTY_ALIAS = { SGLAMS: 'NLSGLAMS', SONY: 'NLSLEAMS', SONYUK: 'GBSONPND', MURATA: 'NLMURHFD', TNT: 'NLTNT026', UPS: 'USB031' };
+  function buildParties() {
+    const list = (window.PARTY_LIST || []).map(([id, name]) => ({ id, name, addresses: [] }));
+    DEMO_PARTIES.forEach((p) => {
+      const id = PARTY_ALIAS[p.id] || p.id;
+      const hit = list.find((x) => x.id === id);
+      if (hit) hit.addresses = p.addresses; else list.push({ ...p, id });
+    });
+    // Parties without a known address get one entry with the company name, to be completed later (TMFF).
+    list.forEach((p) => { if (!p.addresses.length) p.addresses = [{ id: p.id + '-1', name: p.name, address: '', city: '', post: '', country: /^[A-Z]{2}/.test(p.id) ? p.id.slice(0, 2) : '' }]; });
+    return list;
+  }
+  const PARTIES = buildParties();
   const HAULIERS2 = ['JAN DE RIJK B.V.', 'KOOPMAN LOGISTICS', 'VAN DER HELM', 'SGL OWN FLEET', 'FedEx Express', 'UPS - United Parcel Service Nederland'];
   const CARRIERS = ['KLM Cargo', 'Cargolux', 'Emirates SkyCargo', 'DSV Road', 'DHL Freight'];
 
@@ -137,8 +151,8 @@
       const m = {
         id: 'CD' + pad(++mNo, 8), type, truck, date, status,
         manifestType: imp ? pick(['PortCollection', 'CustomerDelivery']) : pick(['CustomerCollection', 'PortDelivery', 'SonyPencoedDelivery']),
-        pickupParty: imp ? 'NLHICAMS' : 'SGLAMS', pickupAddr: imp ? 'A1' : 'A5',
-        deliverParty: imp ? 'SGLAMS' : pick(['TNT', 'UPS', 'SONYUK']), deliverAddr: '',
+        pickupParty: imp ? 'NLHICAMS' : 'NLSGLAMS', pickupAddr: imp ? 'A1' : 'A5',
+        deliverParty: imp ? 'NLSGLAMS' : pick(['NLTNT026', 'USB031', 'GBSONPND']), deliverAddr: '',
         pickup: imp ? PICKUPS[0].id : '', haulier: pick(HAULIERS2), vehicleType: pick(['BAK', 'BOB', 'VAN', 'ROLL']),
         pickupTime: date + 'T07:00', deliveryTime: date + 'T10:30',
         driver: pick(['P. de Vries', 'M. Jansen', 'K. Bakker', '']), vehicle: pick(['72-BLK-3', 'VX-881-N', '']),
@@ -189,7 +203,15 @@
     load() {
       try {
         const s = JSON.parse(localStorage.getItem(KEY));
-        if (s && s.version === 5) return s;
+        if (s && s.version === 5) {
+          // Migrate saved demo data to the full hiCloud address book without resetting it.
+          if (!s.parties || s.parties.length < 100) {
+            s.parties = PARTIES;
+            (s.manifests || []).forEach((m) => { ['pickupParty', 'deliverParty'].forEach((k) => { if (PARTY_ALIAS[m[k]]) m[k] = PARTY_ALIAS[m[k]]; }); });
+            this.save(s);
+          }
+          return s;
+        }
       } catch (e) { /* ignore */ }
       const s = build(); this.save(s); return s;
     },

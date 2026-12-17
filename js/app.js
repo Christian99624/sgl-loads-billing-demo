@@ -232,7 +232,7 @@
     const last = S.manifests.map((x) => +x.id.slice(2)).reduce((a, b) => Math.max(a, b), 4120);
     const imp = type === 'import';
     const m = { id: 'CD' + String(last + 1).padStart(8, '0'), type, truck, date, status: 'Planned', manifestType,
-      pickupParty: imp ? 'NLHICAMS' : 'SGLAMS', pickupAddr: imp ? 'A1' : 'A5', deliverParty: imp ? 'SGLAMS' : '', deliverAddr: imp ? 'A5' : '',
+      pickupParty: imp ? 'NLHICAMS' : 'NLSGLAMS', pickupAddr: imp ? 'A1' : 'A5', deliverParty: imp ? 'NLSGLAMS' : '', deliverAddr: imp ? 'A5' : '',
       pickup: imp ? S.pickups[0].id : '', haulier: S.hauliers[0], vehicleType: 'BOX', pickupTime: date + 'T07:00', deliveryTime: date + 'T10:30',
       driver: '', vehicle: '', pickupBy: '', deliveredBy: '', refs: { acc: '', ops: '', confirmed: false }, notes: '', lines: [], docs: [], pod: null,
       milestones: [{ code: 'CREATED', at: date + 'T' + new Date().toTimeString().slice(0, 5) }], invoiceId: null };
@@ -421,10 +421,13 @@
   function manifestAddresses(m) {
     const pp = party(m.pickupParty), dp = party(m.deliverParty);
     const box = (a) => `<div class="addr" style="display:grid;grid-template-columns:90px 1fr;gap:0 10px">${['Name', 'Address 1', 'Address 2', 'Address 3', 'City', 'Post Code', 'Country'].map((l, i) => `<b>${l}</b><span>${a ? esc([a.name, a.address, '', '', a.city, a.post, a.country][i]) : ''}</span>`).join('')}</div>`;
-    const partySel = (k, v) => `<select class="input" data-mfp="${k}"><option value="">Select</option>${S.parties.map((p) => `<option value="${p.id}" ${p.id === v ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}</select>`;
+    // Searchable like hiCloud's chosen-select: type part of the name or code (828 parties).
+    const partyLabel = (p) => p ? `${p.name} (${p.id})` : '';
+    const partySel = (k, v) => `<input class="input" list="partyList" data-mfp="${k}" placeholder="Type name or code…" value="${esc(partyLabel(party(v)))}" autocomplete="off">`;
+    const partyList = `<datalist id="partyList">${S.parties.map((p) => `<option value="${esc(partyLabel(p))}"></option>`).join('')}</datalist>`;
     const addrSel = (k, p, v) => `<select class="input" data-mfa="${k}"><option value="">Select</option>${(p ? p.addresses : []).map((a) => `<option value="${a.id}" ${a.id === v ? 'selected' : ''}>${esc(a.name)}</option>`).join('')}</select>`;
     const dt = (v) => (v || '').slice(0, 10), tm = (v) => (v || '').slice(11, 16);
-    return `<div class="form-grid" style="grid-template-columns:repeat(4,1fr)">
+    return `${partyList}<div class="form-grid" style="grid-template-columns:repeat(4,1fr)">
         <div class="field"><label>Pickup From</label>${partySel('pickupParty', m.pickupParty)}</div>
         <div class="field"><label>Select Pickup Address</label>${addrSel('pickupAddr', pp, m.pickupAddr)}</div>
         <div class="field"><label>Deliver To</label>${partySel('deliverParty', m.deliverParty)}</div>
@@ -1077,7 +1080,7 @@
     else if (d.mff !== undefined) { ui.mf.rows[+d.mff] = { f: e.target.value, v: '' }; render(); }
     else if (d.mfv !== undefined) { ui.mf.rows[+d.mfv].v = e.target.value; }
     else if (d.mftype !== undefined) { ui.mf.mtype = e.target.value; ui.page.manifests = 1; render(); }
-    else if (d.mfp !== undefined) { const m = manifest(route()[1]); saveMfForm(); m[d.mfp] = e.target.value; const p = party(e.target.value); m[d.mfp === 'pickupParty' ? 'pickupAddr' : 'deliverAddr'] = p ? p.addresses[0].id : ''; save(); render(); }
+    else if (d.mfp !== undefined) { const m = manifest(route()[1]); const raw = e.target.value.trim(); const code = (raw.match(/\(([^()]+)\)$/) || [])[1]; const p = party(code) || party(raw) || S.parties.find((x) => x.name.toLowerCase() === raw.toLowerCase()); if (raw && !p) { toast('Party not found: ' + raw); return; } saveMfForm(); m[d.mfp] = p ? p.id : ''; m[d.mfp === 'pickupParty' ? 'pickupAddr' : 'deliverAddr'] = p ? p.addresses[0].id : ''; save(); render(); }
     else if (d.mfa !== undefined) { const m = manifest(route()[1]); saveMfForm(); m[d.mfa] = e.target.value; save(); render(); }
     else if (d.mref !== undefined) { const m = manifest(route()[1]); m.refs[d.mref] = e.target.type === 'checkbox' ? e.target.checked : e.target.value; save(); }
     else if (d.ref !== undefined) { const [jid, f] = d.ref.split(':'); const m = manifest(route()[1]); const l = m.lines.find((x) => x.jobId === jid); l[f] = f === 'isDG' ? !!e.target.value : e.target.value; save(); }
