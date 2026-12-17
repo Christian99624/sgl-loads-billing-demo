@@ -275,4 +275,8 @@ td.y .cell:focus { background: #fff; border-color: #e5c84f; }
   .page-head, .toast { display: none !important; }
   .page-a4 { border: 0; margin: 0; width: 210mm; }
   .print-manifest { padding: 10mm 12mm; }
+  .cmr-bg { visibility: hidden !important; }
+  .print-cmr { background: none !important; }
 }
+
+.print-bar small { display:block; font-weight:400; color:#888; font-size:11.5px; }

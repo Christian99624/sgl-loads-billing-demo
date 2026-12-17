@@ -521,7 +521,7 @@
     const pos = (l, tp, w, extra = '') => `style="left:${(l / 794 * 100).toFixed(2)}%;top:${(tp / 1123 * 100).toFixed(2)}%;width:${(w / 794 * 100).toFixed(2)}%;${extra}"`;
     const one = (a) => a ? `${esc(a.address)} ${esc(a.post)} ${esc(a.city)}` : '';
     const loose = Math.max(0, m.lines.length - t.pallets);
-    return `<div class="print-bar no-print"><span>CMR A4</span><button class="btn primary big-print" onclick="window.print()">🖨 Print CMR</button><button class="btn big-print ghost" onclick="window.print()" title="In the print dialog choose Save as PDF">⬇ Save as PDF</button><a class="btn big-print ghost" href="#/manifest/${m.id}/print">🖨 Print Manifest</a></div><div class="page-a4 print-cmr"><img src="assets/cmr-blank.jpg" alt="" class="cmr-bg">
+    return `<div class="print-bar no-print"><span>CMR A4<small>Form background is for preview only. Only the text is printed, onto your pre-printed CMR.</small></span><button class="btn primary big-print" onclick="window.print()">🖨 Print CMR</button><button class="btn big-print ghost" onclick="window.print()" title="In the print dialog choose Save as PDF">⬇ Save as PDF</button><a class="btn big-print ghost" href="#/manifest/${m.id}/print">🖨 Print Manifest</a></div><div class="page-a4 print-cmr"><img src="assets/cmr-blank.jpg" alt="" class="cmr-bg">
       <a class="no-print print-ico" style="position:absolute;right:1%;top:0.5%" onclick="window.print()" title="Print">🖨 Print</a>
       <div class="f big" ${pos(560, 8, 60)}>XXXX</div>
       <div class="f" ${pos(90, 58, 330)}><b>${esc(pickup.name)}</b><br>${esc(pickup.address)}<br>${esc(pickup.city)}<br>${esc(pickup.post)}</div>
